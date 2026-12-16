@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recettes</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#cfe8dc">
+<meta name="claude:search" content="Carnet de recettes de cuisine personnel en couleurs pastel claires, thème sombre en option. On y ajoute ses recettes, on les classe en dossiers, sous-dossiers et tags colorés, on ajuste les portions et les unités, puis on exporte en PDF, Markdown ou texte. Aussi appelé livre de cuisine ou classeur de recettes.">
+<style>
+/* Palette pastel claire (validée sur la maquette) ; .dark = thème sombre choisi dans Réglages. */
+:root{--bg:#fbf8f3;--pan:#fff;--ink:#2b2b33;--mut:#5f5f6b;--line:#e4ddd2;--a:#cfe8dc;--a2:#9fd0b9;--b:#fde2cf;--c:#e3dcf5;--d:#fdf1b8;--btn:#2f5d50;--btxt:#fff;color-scheme:light}
+.dark{--bg:#17171b;--pan:#212127;--ink:#f0f0f4;--mut:#b4b4c0;--line:#33333c;--a:#2c4a40;--a2:#5fa58a;--b:#4a3526;--c:#38334f;--d:#4a4423;--btn:#9fd0b9;--btxt:#10201a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow-x:clip}
+header{display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--a);border-bottom:2px solid var(--a2);position:sticky;top:0;z-index:5}
+header h2{margin:0;font-size:18px;margin-right:auto;cursor:pointer}
+button,select{font:inherit;color:var(--ink);background:var(--pan);border:1.5px solid var(--a2);border-radius:10px;padding:7px 14px;cursor:pointer;min-height:40px}
+button.p{background:var(--btn);color:var(--btxt);border-color:var(--btn);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.s{min-height:0;padding:3px 10px;font-size:14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.chip:focus-visible,.card:focus-visible{outline:3px solid #6b8cff;outline-offset:2px}
+main{max-width:980px;margin:0 auto;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ttl{flex-wrap:nowrap;align-items:flex-start}.ttl h1{flex:1}.ttl button{flex:none;margin-top:4px}
+.invite{background:var(--d);border-radius:14px;padding:14px;margin:12px 0}
+.folders{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+.chip{border-radius:20px;padding:6px 16px;border:1.5px solid var(--line);background:var(--pan);cursor:pointer;min-height:0}.chip.on{background:var(--a);border-color:var(--a2);font-weight:600}
+.path{font-size:18px}.crumb{font-size:18px;border:0;background:none;padding:2px 4px;min-height:0;color:var(--mut)}.crumb.cur{color:var(--ink);font-weight:700;text-decoration:none}
+input[type=range].slide{width:100%;height:44px;accent-color:#c0392b;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:var(--pan);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:var(--a2)}.card .ph{height:120px}.card div.t{padding:10px 14px}
+.ph{display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;color:#2b2b3399;background-size:cover;background-position:center}
+.tag{display:inline-block;background:var(--c);color:#2b2b33;border-radius:12px;padding:0 10px;font-size:13px;margin:2px 4px 0 0}
+.sheet{background:var(--pan);border:1.5px solid var(--line);border-radius:18px;padding:20px}
+h1{margin:4px 0;font-size:28px;line-height:1.15}h3{margin:22px 0 6px;padding:2px 10px;background:var(--b);border-radius:8px;display:inline-block;font-size:17px}
+.alias{font-size:14px;color:var(--mut)}
+.edz{outline:2px dashed var(--a2);outline-offset:3px;border-radius:6px;cursor:text;min-height:24px;margin:6px 0}
+textarea{resize:vertical}
+.taw{position:relative;background:var(--pan);border-radius:8px}.taw textarea{position:relative;background:transparent;display:block}
+.tam{position:absolute;inset:0;padding:9.5px;font:inherit;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;overflow:hidden;pointer-events:none}
+.nl,.par{position:relative}.nl::after{content:'↵';position:absolute;left:3px;color:var(--a2)}.par::after{content:'¶ paragraphe';position:absolute;left:0;white-space:nowrap;color:var(--mut);font-size:13px;font-style:italic}
+input[type=text],input[type=number],textarea,select.f{width:100%;font:inherit;background:var(--pan);color:var(--ink);border:1.5px solid var(--a2);border-radius:8px;padding:8px}
+input[type=range]{accent-color:var(--btn);width:200px}
+.link{color:var(--mut);text-decoration:underline;cursor:pointer;font-size:14px;margin-top:22px;display:inline-block;border:0;background:none;padding:0;min-height:0}
+.modal{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:30}
+.modal>div{background:var(--pan);border-radius:16px;padding:20px;max-width:460px;width:92%;max-height:90vh;overflow:auto}
+.steps{list-style:none;padding:0;margin:8px 0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;align-items:center;background:var(--a);border-left:6px solid var(--a2);border-radius:12px;padding:12px 16px;margin:12px 0;font-size:18px}
+.steps li::before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;background:var(--btn);color:var(--btxt);font-weight:700;display:flex;align-items:center;justify-content:center}
+.steps.chk li::before{display:none}.steps .num{flex:none;width:34px;height:34px;min-height:0;padding:0;margin:0;border-radius:50%;background:var(--btn);color:var(--btxt);border:0;font-weight:700}
+.steps .txt{flex:1}.steps .ok{flex:none;margin:0 0 0 auto}.steps li.done{opacity:.45;filter:grayscale(1)}.steps li.done .ok{background:var(--btn);color:var(--btxt)}
+.cook{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding:20px}
+.cook .steps{max-width:900px;margin:0 auto}.cookbar{position:sticky;top:-20px;max-width:900px;margin:-20px auto 0;padding:20px 0 10px;background:var(--bg);z-index:1}.cook .steps li{font-size:28px;padding:22px 24px}.cook .steps li::before,.cook .steps .num{width:48px;height:48px;font-size:24px}
+select.unit{border:0;background:none;color:var(--mut);font-size:14px;padding:2px 4px;text-decoration:underline dotted;min-height:0}
+.lay{display:flex;gap:18px;align-items:flex-start}.lay>.mainc{flex:1}
+.side{width:170px;flex:none;background:var(--pan);border:1.5px solid var(--line);border-radius:14px;padding:12px;position:sticky;top:70px}
+.side b{display:block;margin-bottom:6px}.side .tag{display:block;margin:4px 0;cursor:pointer;padding:3px 10px}.side .tag.on{outline:2px solid var(--btn)}.tag.off{background:var(--line)!important;color:var(--mut);opacity:.7}
+.sw{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:inline-block;margin:4px;cursor:pointer}
+@media(max-width:480px){.lg{display:none}header{gap:6px}}
+@media(max-width:1024px){header{padding:4px 10px}header button{min-height:34px;padding:3px 10px}header h2{font-size:17px}.note{padding:4px 12px;font-size:13px}}
+@media(max-width:640px){.lay{flex-direction:column}.side{width:100%;position:static;border:0;background:none;display:flex;gap:8px;overflow-x:auto;padding:3px}.side b{display:none}.side.two{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:max-content}.side.more{-webkit-mask-image:linear-gradient(to right,#000 75%,transparent);mask-image:linear-gradient(to right,#000 75%,transparent)}.side .tag{flex:none;margin:0;padding:4px 12px}.folders{flex-wrap:nowrap;overflow-x:auto;margin:6px 0;gap:6px;padding-bottom:2px}.folders>*{flex:none}.chip{padding:3px 12px;font-size:15px}.path,.crumb{font-size:15px}.ttl h1{font-size:23px}}
+.fld{margin:12px 0}.fld label{display:block;font-weight:600;margin-bottom:4px}
+.photos{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px 0}
+.photos div{flex:none;position:relative;scroll-snap-align:start}.photos img{height:200px;max-width:90vw;border-radius:12px;display:block;object-fit:cover}
+.photos button{position:absolute;top:6px;right:6px}
+.note{background:var(--b);padding:8px 16px;font-size:14px}
+.warn{background:var(--d);border-radius:10px;padding:10px 14px;margin:8px 0}
+b.q{color:var(--hl)}:root{--hl:#9a3412}.dark{--hl:#ffb38a}
+.fbar{position:sticky;top:var(--hh,60px);z-index:4;background:var(--bg);padding:8px 0;margin-top:-8px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--btn);color:var(--btxt);padding:10px 18px;border-radius:12px;z-index:40;display:none;max-width:90vw}
+.md{white-space:pre-wrap}
+</style></head><body>
+<header><h2 data-a="home">Recettes</h2><button class="p" data-a="ia">🔗 Importer<span class="lg"> une recette</span></button><button class="p" data-a="manual">✎ Saisir<span class="lg"> une recette</span></button><button data-a="settings" aria-label="Réglages">⚙<span class="lg"> Réglages</span></button></header>
+<div id="note" class="note" hidden></div>
+<main id="app"><p>Chargement de vos recettes…</p></main><div id="modal"></div><div id="toast"></div>
+<input type="file" id="pick" accept="image/*" multiple hidden>
+<input type="file" id="pickshot" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+<input type="file" id="pickpdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="pickmd" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
+<script src="core.js"></script>
+<script>
+{
+/* =========================================================
+   Recettes — V0.2 (projet MonCarnetDeRecette)
+   - Données : une recette = un document Markdown (Core.toMarkdown/fromMarkdown).
+   - Stockage : base privée de l'artefact (db) ; hors Claude : dépôt GitHub privé (gh) ou navigateur (local).
+   - Suppression : corbeille 30 jours (T), puis effacement.
+   - IA : claude.use('sample') dans Claude ; sinon Gemini (clé dans Réglages).
+   - Rendu : chaîne HTML par vue ; toutes les actions passent par data-a / data-v (délégation).
+   ========================================================= */
+const C = window.Core;
+const PAL = ['#cfe8dc','#fde2cf','#e3dcf5','#fdf1b8','#d6e9fb','#f8d7e3','#e2efc8','#f6dcc0','#d9f0f0','#efd9f5'];
+const SYS = [['metric','g / ml'],['us','oz / lb'],['cups','tasses']];
+const START = ['Entrée','Plat principal','Dessert'];
+
+/** Réglages + dossiers + couleurs des tags (un seul document). */
+const defMeta = () => ({ folders: [], tags: C.DEFAULT_TAGS.slice(), tagColors: {}, units: 'metric', theme: 'light', hidden: {} });
+/** Tags connus : prédéfinis + ceux des recettes. */
+const knownTags = () => [...new Set([...META.tags, ...C.allTags(recipes())])].sort((a, b) => a.localeCompare(b, 'fr'));
+let META = defMeta();
+/** Recettes en mémoire, par id. */
+let R = {};
+/** État de l'interface (non sauvé). */
+const S = { shots: [], v: 'home', f: '', tgs: [], r: null, edit: false, field: null, empty: false, n: 4, invite: true, ready: false, draft: null };
+/** Lien direct vers l'import (raccourci iOS) : …/artifact/…#import */
+if (location.hash === '#import') S.v = 'addia';
+addEventListener('hashchange', () => { if (location.hash === '#import') go('addia'); });
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const recipes = () => Object.values(R).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3500); }
+function tagColor(t) { if (META.tagColors[t]) return META.tagColors[t]; let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; }
+const tagHtml = (t, cls = '') => `<span class="tag ${cls}" style="background:${esc(tagColor(t))}">${esc(t)}</span>`;
+const fname = id => C.folderPath(META.folders, id);
+const slug = s => (s || 'recette').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'recette';
+
+/* ---------------- Stockage ---------------- */
+
+/** Corbeille, par id : { r, deleted }. */
+let T = {};
+const LS = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const PIX = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+const Store = {
+  mode: 'local', db: null, metaRef: null, recCol: null, metaReady: false, assets: null, dl: null, sample: null, queue: Promise.resolve(), urls: {}, loads: {},
+
+  /** Démarre : base de l'artefact dans Claude ; sinon dépôt GitHub (si réglé) ou navigateur. */
+  async init() {
+    const timer = setTimeout(() => { if (!S.ready) note('Connexion lente : vos recettes ne sont pas encore accessibles. Patientez…'); }, 10000);
+    if (!window.claude || !claude.use) {
+      clearTimeout(timer);
+      if ((LS('mcr.ai') || {}).key) this.sample = Gemini;
+      return LS('mcr.gh') ? this.gh() : this.local();
+    }
+    claude.use('downloads').then(d => this.dl = d);
+    claude.use('sample').then(s => this.sample = s);
+    try {
+      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+      const id = db && user && await user.id();
+      if (!id) { clearTimeout(timer); return this.local(); }
+      this.mode = 'db'; this.db = db;
+      claude.use('assets').then(a => this.assets = a);
+      this.metaRef = db.doc('data/users/' + id + '/meta');
+      this.recCol = this.metaRef.collection('recipes');
+      let gotMeta = false, gotRec = false;
+      const done = () => { if (gotMeta && gotRec) { clearTimeout(timer); note(''); S.ready = true; this.purgeOld(); redraw(); } };
+      this.metaRef.onSnapshot(s => {
+        META = Object.assign(defMeta(), s.exists ? JSON.parse(JSON.stringify(s.data())) : {});
+        if (!s.metadata.fromCache) { this.metaReady = true; gotMeta = true; }
+        applyTheme(); done(); redraw();
+      }, e => { clearTimeout(timer); note('Réglages inaccessibles (' + e.code + ').'); });
+      this.recCol.onSnapshot(q => {
+        const next = {}, tr = {};
+        q.docs.forEach(d => { try { const x = d.data(), r = C.fromMarkdown(x.md); r.id = d.id; if (x.deleted) tr[d.id] = { r, deleted: x.deleted }; else next[d.id] = r; } catch (e) { console.warn(e); } });
+        R = next; T = tr;
+        if (!q.metadata.fromCache) gotRec = true;
+        done(); redraw();
+      }, e => { clearTimeout(timer); note('Recettes inaccessibles (' + e.code + ').'); });
+    } catch (e) { clearTimeout(timer); console.warn(e); this.local(); }
+  },
+
+  /** Mode navigateur seul (essai local, hors Claude). */
+  local() {
+    this.mode = 'local'; this.metaReady = true;
+    try {
+      const raw = JSON.parse(localStorage.getItem('mcr.v1') || '{}');
+      META = Object.assign(defMeta(), raw.meta || {});
+      R = {}; Object.entries(raw.recipes || {}).forEach(([id, md]) => { const r = C.fromMarkdown(md); r.id = id; R[id] = r; });
+      T = {}; Object.entries(raw.trash || {}).forEach(([id, x]) => { const r = C.fromMarkdown(x.md); r.id = id; T[id] = { r, deleted: x.deleted }; });
+      this.photos = raw.photos || {};
+    } catch (e) { this.photos = {}; }
+    note('Mode local : les recettes restent dans ce navigateur. Synchronisation : Réglages.');
+    S.ready = true; applyTheme(); this.purgeOld(); draw();
+  },
+  saveLocal() {
+    const recs = {}, trash = {};
+    Object.values(R).forEach(r => recs[r.id] = C.toMarkdown(r, { meta: true }));
+    Object.entries(T).forEach(([id, x]) => trash[id] = { md: C.toMarkdown(x.r, { meta: true }), deleted: x.deleted });
+    try { localStorage.setItem('mcr.v1', JSON.stringify({ meta: META, recipes: recs, trash, photos: this.photos })); }
+    catch (e) { toast('Stockage du navigateur plein : enregistrement impossible.'); }
+  },
+
+  /* ----- Dépôt GitHub privé : recettes/<id>.md, corbeille/<id>.md, photos/<id>.jpg, meta.json ----- */
+
+  /** Mode GitHub : affiche la dernière copie gardée, puis synchronise. */
+  async gh() {
+    this.mode = 'gh'; this.cfg = LS('mcr.gh'); this.sha = {}; this.cache = LS('mcr.ghcache') || {};
+    this.fromCache(); S.ready = true; draw();
+    await this.pull();
+    addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - this.pulled > 30000) this.pull(); });
+  },
+  /** Requête à l'API GitHub, sur le dépôt des recettes. */
+  async api(path, opt = {}) {
+    const r = await fetch('https://api.github.com/repos/' + this.cfg.repo + path, { cache: 'no-store', ...opt, headers: { Authorization: 'Bearer ' + this.cfg.token, Accept: 'application/vnd.github+json', ...opt.headers } });
+    if (!r.ok) throw Object.assign(new Error('GitHub ' + r.status), { code: r.status });
+    return r;
+  },
+  /** Lit la liste des fichiers du dépôt ; ne télécharge que ceux qui ont changé. */
+  async pull() {
+    this.pulled = Date.now();
+    try {
+      const tree = (await (await this.api('/git/trees/HEAD?recursive=1')).json()).tree, keep = {}, todo = [];
+      this.sha = {};
+      for (const f of tree) {
+        if (f.type !== 'blob') continue;
+        this.sha[f.path] = f.sha;
+        if (!/^(recettes|corbeille)\/[^/]+\.md$|^meta\.json$/.test(f.path)) continue;
+        if (this.cache[f.path]?.sha === f.sha) keep[f.path] = this.cache[f.path]; else todo.push(f);
+      }
+      for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(async f => {
+        keep[f.path] = { sha: f.sha, text: await (await this.api('/git/blobs/' + f.sha, { headers: { Accept: 'application/vnd.github.raw' } })).text() };
+      }));
+      this.cache = keep; this.keepCache(); this.synced = true;
+      this.fromCache(); note(''); this.purgeOld(); redraw();
+    } catch (e) {
+      console.warn(e);
+      note({ 401: 'Code d\'accès GitHub refusé ou expiré : vérifiez-le dans les Réglages.', 404: 'Dépôt des recettes introuvable : vérifiez son nom dans les Réglages.', 409: 'Dépôt des recettes vide : ajoutez-y un fichier README sur GitHub.' }[e.code]
+        || 'Hors ligne : recettes affichées depuis la dernière synchronisation, sans modification possible.');
+    }
+  },
+  keepCache() { try { localStorage.setItem('mcr.ghcache', JSON.stringify(this.cache)); } catch (e) { console.warn(e); } },
+  /** Recettes, corbeille et réglages depuis la copie gardée. */
+  fromCache() {
+    const c = this.cache; R = {}; T = {};
+    try { META = Object.assign(defMeta(), c['meta.json'] ? JSON.parse(c['meta.json'].text) : {}); } catch (e) { META = defMeta(); }
+    for (const [p, f] of Object.entries(c)) {
+      const id = p.slice(p.indexOf('/') + 1, -3);
+      try {
+        if (p.startsWith('recettes/')) { const r = C.fromMarkdown(f.text); r.id = id; R[id] = r; }
+        else if (p.startsWith('corbeille/')) { const x = C.readTrashFile(f.text), r = C.fromMarkdown(x.md); r.id = id; T[id] = { r, deleted: x.deleted }; }
+      } catch (e) { console.warn(e); }
+    }
+    this.metaReady = !!this.synced;  // pas d'écriture des réglages avant la 1re synchronisation
+    applyTheme();
+  },
+  /** Écrit un fichier (base64). Conflit : relit la version en ligne, puis réécrit (l'ancienne reste dans l'historique). */
+  async put(path, content, message, again) {
+    if (!this.synced) throw new Error('pas encore synchronisé');
+    try {
+      const j = await (await this.api('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message, content, sha: this.sha[path] }) })).json();
+      return this.sha[path] = j.content.sha;
+    } catch (e) {
+      if (again || ![409, 422].includes(e.code)) throw e;
+      this.sha[path] = await this.remoteSha(path); return this.put(path, content, message, true);
+    }
+  },
+  async remoteSha(path) { try { return (await (await this.api('/contents/' + path)).json()).sha; } catch (e) { return undefined; } },
+  async putText(path, text, message) { const sha = await this.put(path, C.b64(text), message); this.cache[path] = { sha, text }; this.keepCache(); },
+  async del(path, message) {
+    const sha = this.sha[path] || await this.remoteSha(path);
+    if (sha) await this.api('/contents/' + path, { method: 'DELETE', body: JSON.stringify({ message, sha }) });
+    delete this.sha[path]; delete this.cache[path]; this.keepCache();
+  },
+
+  /** Une écriture à la fois. */
+  run(fn) { this.queue = this.queue.then(fn).catch(e => { console.warn(e); toast('Échec de l\'enregistrement (' + (e.code || e.message) + ').'); }); return this.queue; },
+
+  saveRecipe(r) {
+    r.updated = today(); if (!r.created) r.created = r.updated;
+    R[r.id] = r;
+    const md = C.toMarkdown(r, { meta: true });
+    if (this.mode === 'local') return this.saveLocal();
+    if (this.mode === 'gh') return this.run(() => this.putText('recettes/' + r.id + '.md', md, 'Recette : ' + (r.title || 'sans titre')));
+    return this.run(() => this.recCol.doc(r.id).set({ md, updated: r.updated }));
+  },
+  /** Supprimer = mettre à la corbeille pour 30 jours (photos gardées). */
+  deleteRecipe(id) {
+    const r = R[id], d = today(), md = C.toMarkdown(r, { meta: true }), msg = 'Corbeille : ' + (r.title || 'sans titre');
+    delete R[id]; T[id] = { r, deleted: d };
+    if (this.mode === 'local') return this.saveLocal();
+    if (this.mode === 'gh') return this.run(async () => { await this.putText('corbeille/' + id + '.md', C.trashFile(md, d), msg); await this.del('recettes/' + id + '.md', msg); });
+    return this.run(() => this.recCol.doc(id).set({ md, updated: r.updated, deleted: d }));
+  },
+  /** Sort une recette de la corbeille (dossiers disparus : remise dans « Tous »). */
+  restoreRecipe(id) {
+    const r = T[id].r, ok = f => META.folders.some(x => x.id === f); delete T[id];
+    if (r.folder && !ok(r.folder)) r.folder = '';
+    r.aliases = r.aliases.filter(ok);
+    const w = this.saveRecipe(r);
+    return this.mode === 'gh' ? this.run(() => this.del('corbeille/' + id + '.md', 'Restaurée : ' + (r.title || 'sans titre'))) : w;
+  },
+  /** Efface pour de bon (après 30 jours) : recette et photos. */
+  purge(id) {
+    const x = T[id]; delete T[id];
+    x.r.photos.forEach(p => this.removePhoto(p));
+    if (this.mode === 'local') return this.saveLocal();
+    if (this.mode === 'gh') return this.run(() => this.del('corbeille/' + id + '.md', 'Effacée après 30 jours : ' + (x.r.title || 'sans titre')));
+    return this.run(() => this.recCol.doc(id).delete());
+  },
+  purgeOld() { if (this.purged) return; this.purged = true; C.trashExpired(T, today()).forEach(id => this.purge(id)); },
+  /** Les réglages ne s'écrivent qu'après lecture confirmée (pas d'écrasement). */
+  saveMeta() {
+    if (!this.metaReady) { toast('Chargement en cours, réessayez dans un instant.'); return; }
+    if (this.mode === 'local') return this.saveLocal();
+    const copy = JSON.parse(JSON.stringify(META));
+    if (this.mode === 'gh') return this.run(() => this.putText('meta.json', JSON.stringify(copy, null, 1), 'Réglages'));
+    return this.run(() => this.metaRef.set(copy));
+  },
+
+  /** Ajoute une photo réduite ; renvoie son identifiant. */
+  async addPhoto(file) {
+    const blob = await shrink(file);
+    if (this.mode === 'local') { const id = 'loc-' + C.uid(); this.photos[id] = await toDataUrl(blob); return id; }
+    if (this.mode === 'gh') {
+      const id = 'gh-' + C.uid(), data = (await toDataUrl(blob)).split(',')[1];
+      if (!await this.run(async () => { await this.put('photos/' + id + '.jpg', data, 'Photo'); return true; })) throw new Error('photo non envoyée');
+      this.urls[id] = URL.createObjectURL(blob); return id;
+    }
+    if (!this.assets) throw new Error('photos indisponibles ici');
+    return (await this.assets.upload(blob)).id;
+  },
+  removePhoto(id) {
+    if (this.mode === 'local') delete this.photos[id];
+    else if (this.mode === 'gh') this.run(() => this.del('photos/' + id + '.jpg', 'Photo retirée'));
+    else if (this.assets) this.assets.delete(id).catch(() => {});
+  },
+  /** Dépôt privé : la photo se télécharge avec le code d'accès, puis s'affiche. */
+  photoLoad(id) {
+    return this.loads[id] ||= this.api('/contents/photos/' + id + '.jpg', { headers: { Accept: 'application/vnd.github.raw' } })
+      .then(r => r.blob()).then(b => {
+        const u = this.urls[id] = URL.createObjectURL(b);
+        document.querySelectorAll('[data-ph="' + CSS.escape(id) + '"]').forEach(e => e.tagName === 'IMG' ? e.src = u : e.style.backgroundImage = `url('${u}')`);
+        return u;
+      }).catch(e => { delete this.loads[id]; throw e; });
+  },
+  photoSrc(id) {
+    if (this.mode === 'local') return this.photos[id] || '';
+    if (this.mode === 'gh') { if (!this.urls[id]) this.photoLoad(id).catch(e => console.warn(e)); return this.urls[id] || PIX; }
+    return '/_blob/' + encodeURIComponent(id);
+  },
+  /** Adresse de la photo, attendue si besoin (exports). */
+  async photoUrl(id) { return this.mode === 'gh' ? this.urls[id] || this.photoLoad(id) : this.photoSrc(id); }
+};
+
+/** IA hors Claude : Gemini (clé gratuite dans les Réglages). Même usage que l'IA de Claude : json(prompt, { images, url }). */
+const Gemini = {
+  url: true,
+  async json(prompt, opts = {}) {
+    const { key, model } = LS('mcr.ai') || {}, parts = [{ text: prompt }];
+    for (const f of opts.images || []) parts.push({ inline_data: { mime_type: 'image/jpeg', data: (await toDataUrl(await shrink(f))).split(',')[1] } });
+    const body = { contents: [{ parts }] };
+    if (opts.url) body.tools = [{ url_context: {} }];
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (model || 'gemini-flash-latest') + ':generateContent',
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+    if (!r.ok) throw Object.assign(new Error('IA ' + r.status), { code: r.status === 429 ? 'rate_limited' : [400, 401, 403].includes(r.status) ? 'bad_key' : r.status });
+    const j = await r.json();
+    return C.parseAiJson((j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''));
+  }
+};
+
+/** Réduit une image (1600 px max, JPEG). */
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+}
+const toDataUrl = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(blob); });
+async function srcToDataUrl(src) { if (src.startsWith('data:')) return src; return toDataUrl(await (await fetch(src)).blob()); }
+
+function note(t) { $('note').textContent = t; $('note').hidden = !t; }
+function applyTheme() { document.documentElement.classList.toggle('dark', META.theme === 'dark'); }
+
+/* ---------------- Vues ---------------- */
+
+/** Recettes visibles avec les filtres dossier + tag. */
+function visible(withTag = true) {
+  return recipes().filter(r => C.inFolder(r, META.folders, S.f) && (!withTag || C.hasTags(r, S.tgs)));
+}
+
+function home() {
+  if (!S.ready) return '<p>Chargement de vos recettes…</p>';
+  const list = visible(), inView = new Set(visible(false).flatMap(r => r.tags)), tags = knownTags();
+  const F = META.folders, tops = F.filter(f => !f.parent);
+  const root = (() => { let f = F.find(x => x.id === S.f); while (f && f.parent) f = F.find(x => x.id === f.parent); return f ? f.id : ''; })();
+  const cur = F.find(f => f.id === S.f), kids = cur ? F.filter(f => f.parent === cur.id) : [];
+  const chain = []; for (let f = cur; f; f = F.find(x => x.id === f.parent)) chain.unshift(f);
+  const viaAlias = r => S.f && !C.descendants(F, S.f).includes(r.folder);
+  const card = r => {
+    const p = r.photos[0] && Store.photoSrc(r.photos[0]);
+    return `<div class="card" tabindex="0" data-a="open" data-v="${esc(r.id)}"><div class="ph" ${p ? `data-ph="${esc(r.photos[0])}"` : ''} style="${p ? `background-image:url('${esc(p)}')` : `background:${esc(PAL[r.title.length % PAL.length])}`}">${p ? '' : esc((r.title || '?')[0].toUpperCase())}</div>
+      <div class="t"><b>${esc(r.title || 'Sans titre')}</b><br>${r.tags.map(t => tagHtml(t)).join('')}${viaAlias(r) ? '<br><span class="alias">↪ raccourci</span>' : ''}</div></div>`;
+  };
+  return `<div class="row"><h1 style="margin-right:auto">Mes recettes${S.tgs.map(t => ' · ' + tagHtml(t)).join('')}</h1>${S.tgs.length === 1 ? '<button data-a="tagcolor">🎨 Couleur du tag</button>' : ''}</div>
+  ${!F.length && S.invite ? `<div class="invite"><b>Première visite ?</b> Créer les dossiers de départ : ${START.join(', ')}.<div class="row" style="margin-top:8px"><button class="p" data-a="startfolders">Créer les dossiers</button><button data-a="later">Plus tard</button></div></div>` : ''}
+  <div class="folders"><button class="chip ${S.f ? '' : 'on'}" data-a="folder" data-v="">Tous</button>${tops.map(f => `<button class="chip ${root === f.id ? 'on' : ''}" data-a="folder" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}<button class="chip" data-a="newfolder" data-v="">＋ Dossier</button></div>
+  ${cur ? `<div class="folders path"><button class="crumb" data-a="folder" data-v="">Tous</button>${chain.map(f => ` › <button class="crumb ${f.id === cur.id ? 'cur' : ''}" data-a="folder" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}<button class="chip" data-a="editfolder" title="Renommer ou supprimer « ${esc(cur.name)} »" aria-label="Renommer ou supprimer le dossier « ${esc(cur.name)} »">✎</button></div>
+  <div class="folders">${kids.map(f => `<button class="chip" data-a="folder" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}<button class="chip" data-a="newfolder" data-v="${esc(cur.id)}">＋ Sous-dossier</button></div>` : ''}
+  <div class="lay"><nav class="side"><b>Tags</b>${tags.length ? `<span class="tag ${S.tgs.length ? '' : 'on'}" data-a="tag" data-v="" title="Retirer tous les filtres de tags">↻ Tous</span>` : '<span class="alias">Aucun tag</span>'}${tags.map(t => `<span class="tag ${S.tgs.includes(t) ? 'on' : ''} ${inView.has(t) ? '' : 'off'}" style="background:${esc(tagColor(t))}" data-a="tag" data-v="${esc(t)}">${esc(t)}</span>`).join('')}</nav>
+  <div class="mainc">${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<p class="alias">Aucune recette ici. ${recipes().length ? '' : 'Ajoutez votre première recette avec « 🔗 Importer » ou « ✎ Saisir », en haut.'}</p>`}</div></div>`;
+}
+
+/** Fiche recette : affichage ou édition (S.edit). */
+function fiche() {
+  const r = R[S.r]; if (!r) return '<p>Recette introuvable.</p><button data-a="home">Retour</button>';
+  const ed = S.edit, sys = META.units;
+  /** Zone éditable : en édition, cliquer ouvre l'éditeur de la zone k. */
+  const zone = (k, html) => ed ? (S.field === k ? editor(k, r) : `<div class="edz" data-a="field" data-v="${k}">${html || '<i class="alias">vide — cliquer pour remplir</i>'}</div>`) : html;
+  const show = (k, has) => ed || ((has || S.empty) && !META.hidden[k]);
+  const sec = (k, h, has, body) => show(k, has) ? `<h3>${h}</h3>${zone(k, has ? body : (ed ? '' : '<i class="alias">vide</i>'))}` : '';
+  const photos = r.photos.map(p => `<div><img src="${esc(Store.photoSrc(p))}" data-ph="${esc(p)}" alt="Photo de ${esc(r.title)}">${ed ? `<button class="s" data-a="rmphoto" data-v="${esc(p)}">✕</button>` : ''}</div>`).join('');
+  const folderTxt = (r.folder ? 'Dossier : ' + esc(fname(r.folder)) : 'Sans dossier') + (r.aliases.length ? ' · raccourci dans ' + r.aliases.map(a => esc(fname(a))).join(', ') : '');
+  return `<div class="row ${ed ? 'fbar' : ''}" style="margin-bottom:10px"><button data-a="home">✕ Fermer</button><span style="margin-left:auto"></span>
+  <button data-a="export"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 11v9h14v-9"/></svg> Exporter</button>
+  <button class="${ed ? 'p' : ''}" data-a="toggleedit">${ed ? '✔ Terminer' : '✎ Éditer'}</button></div>
+  <div class="sheet">
+  ${zone('title', `<h1>${esc(r.title || 'Sans titre')}</h1>`)}
+  ${zone('folder', `<div class="alias">📁 ${folderTxt}${ed ? ' — <b>cliquer pour déplacer ou ajouter un raccourci</b>' : ''}</div>`)}
+  ${ed ? (S.tagEdit = r.tags.slice(), tagEditor()) : (r.tags.length ? `<div>${r.tags.map(t => tagHtml(t)).join('')}</div>` : '')}
+  ${photos || ed ? `<div class="photos">${photos}</div>` : ''}${ed ? '<button data-a="addphoto">＋ Photo</button>' : ''}
+  ${sec('summary', 'Résumé', !!r.summary, `<p class="md">${esc(r.summary)}</p>`)}
+  ${show('ing', r.ing.length) ? `<h3>Ingrédients</h3>${r.ing.length ? `<div class="row"><label>Personnes <input id="por" type="range" min="1" max="20" value="${S.n}" data-in="por"> <b id="porv">${S.n}</b></label>
+    <select class="unit" title="Unités" data-ch="units">${SYS.map(([k, l]) => `<option value="${k}" ${k === sys ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
+    ${zone('ing', r.ing.length ? `<ul id="ingl">${ingList(r, S.n)}</ul>` : (ed ? '' : '<i class="alias">vide</i>'))}
+    ${!ed && C.unscalable(r.ing).length ? '<p class="alias">Les lignes sans quantité ne sont pas recalculées.</p>' : ''}` : ''}
+  ${show('steps', r.steps.length) ? `<div class="row" style="margin-top:22px"><h3 style="margin:0">Étapes</h3>${r.steps.length && !ed ? '<button data-a="cook">⛶ Plein écran</button><button data-a="resetsteps"' + ((DONE[r.id] || []).length ? '' : ' disabled') + '>↺ Réinitialiser</button>' : ''}</div>
+    ${ed ? `<textarea id="fsteps" rows="${Math.max(4, r.steps.length + 2)}" placeholder="Une étape par ligne" data-in="fsteps">${esc(S.stepsDraft ?? r.steps.join('\n'))}</textarea>` : r.steps.length ? stepsList(r) : '<i class="alias">vide</i>'}` : ''}
+  ${sec('nutri', C.nutriTitle(r), !!r.nutri, `<p class="md">${esc(r.nutri)}</p>`)}${ed && S.field !== 'nutri' ? '<button class="s" data-a="estimate">🧮 Estimer</button>' : ''}
+  ${sec('comments', 'Commentaires', !!r.comments, `<p class="md">${esc(r.comments)}</p>`)}
+  <br>${ed ? '<button data-a="delrecipe" style="margin-top:22px">🗑 Supprimer la recette</button>' : `<button class="link" data-a="empty">${S.empty ? 'Masquer' : 'Afficher'} les sections vides</button>`}</div>`;
+}
+const ingList = (r, n) => r.ing.map(i => `<li>${esc(C.ingLine(i, r.portions, n, META.units))}</li>`).join('');
+
+/** Éditeur d'une zone de la fiche. */
+function editor(k, r) {
+  const ok = `<div class="row" style="margin:6px 0 12px"><button class="p s" data-a="fieldok">OK</button><button class="s" data-a="fieldcancel">Annuler</button></div>`;
+  const ta = (v, rows = 4, ph = '') => `<textarea id="fe" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+  switch (k) {
+    case 'title': return `<input type="text" id="fe" value="${esc(r.title)}" placeholder="Titre">${ok}`;
+    case 'folder': return folderFields(r.folder, r.aliases) + ok;
+    case 'ing': return `<label>Portions de la recette <input type="number" id="fe2" min="1" max="20" value="${r.portions}" style="width:90px"></label>
+      ${ta(r.ing.map(i => C.ingLine(i, r.portions, r.portions, 'metric')).join('\n'), 6, 'Un par ligne : 200 g chocolat')}${ok}`;
+    case 'steps': return ta(r.steps.join('\n'), 6, 'Une étape par ligne') + ok;
+    default: return ta(r[k], 3) + ok;
+  }
+}
+
+/**
+ * Éditeur de tags (S.tagEdit) : un bouton ✕ par tag, un champ pour ajouter,
+ * et les tags connus en suggestion (décision Gaël 2026-12-14).
+ */
+function tagEditor() { return `<div id="tagbox">${tagBoxHtml()}</div>`; }
+function tagBoxHtml() {
+  const cur = S.tagEdit, sug = knownTags().filter(t => !cur.includes(t));
+  return `<div>${cur.length ? cur.map(t => `<span class="tag" style="background:${esc(tagColor(t))};padding-right:2px">${esc(t)} <button class="s" style="min-height:0;padding:0 7px;border:0;background:none" data-a="rmtag" data-v="${esc(t)}" aria-label="Retirer ${esc(t)}">✕</button></span>`).join('') : '<span class="alias">Aucun tag</span>'}</div>
+  <div class="row" style="margin:8px 0"><input type="text" id="tagin" placeholder="Nouveau tag" style="flex:1" data-enter="addtagtxt"><button class="s" data-a="addtagtxt">＋ Ajouter</button></div>
+  ${sug.length ? `<div><span class="alias">Suggestions : </span>${sug.map(t => `<button class="tag" style="background:${esc(tagColor(t))};border:0;min-height:30px;cursor:pointer" data-a="addtag" data-v="${esc(t)}">＋ ${esc(t)}</button>`).join('')}</div>` : ''}`;
+}
+/** Redessine seulement l'éditeur de tags (garde les autres champs du formulaire). */
+function drawTags() {
+  // Fiche en mode Éditer : chaque ajout ou retrait est enregistré tout de suite (décision Gaël 2026-12-14).
+  if (S.v === 'fiche' && S.edit) { const r = structuredClone(R[S.r]); r.tags = S.tagEdit.slice(); Store.saveRecipe(r); }
+  $('tagbox').innerHTML = tagBoxHtml(); const i = $('tagin'); i && i.focus();
+}
+/** Ajoute un ou plusieurs tags (séparés par des virgules), en minuscules, sans doublon. */
+function addTags(txt) {
+  for (const t of String(txt).split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) if (!S.tagEdit.includes(t)) S.tagEdit.push(t);
+  drawTags();
+}
+
+/** Choix du dossier principal + raccourcis. */
+function folderFields(sel, aliases) {
+  const F = META.folders.map(f => [f.id, fname(f.id)]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  return `<div class="fld"><label for="ffold">Dossier</label><select class="f" id="ffold"><option value="">Sans dossier</option>${F.map(([id, n]) => `<option value="${esc(id)}" ${id === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+  ${F.length ? `<div class="fld"><label>Créer un raccourci/lien également dans les dossiers :</label>${F.map(([id, n]) => `<label style="font-weight:400;display:block"><input type="checkbox" class="falias" value="${esc(id)}" ${aliases.includes(id) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>` : ''}`;
+}
+const readFolder = () => { const f = $('ffold').value; return [f, [...document.querySelectorAll('.falias:checked')].map(x => x.value).filter(a => a !== f)]; };
+
+/** Import : lien (ouvert par l'utilisateur), texte collé et/ou captures, lus par l'IA. */
+function addia() {
+  const ok = !!Store.sample;
+  return `<div class="row ttl"><h1>Depuis un lien, un texte ou une photo</h1><button data-a="add">✕ Annuler</button></div><div class="sheet">
+  ${ok ? '' : window.claude ? '<p class="warn">L\'IA n\'est pas disponible ici.</p>' : '<p class="warn">IA non réglée : ajoutez une clé Gemini gratuite dans les Réglages.</p>'}
+  <div class="fld"><label for="i_url">1. Lien de la recette (Facebook, Marmiton, autre site)</label>
+  <div class="row"><input type="text" id="i_url" inputmode="url" placeholder="https://…" style="flex:1 1 220px" value="${esc(S.iaUrl || '')}" data-in="url"><button id="openurl" data-a="openurl" ${S.iaUrl ? '' : 'disabled'}>Ouvrir dans navigateur</button></div>
+  <p class="alias">${Store.sample?.url ? 'L\'IA essaie de lire la page du lien. Si elle n\'y arrive pas (ex. Facebook) : ouvrez-la' : 'L\'app ne peut pas ouvrir la page elle-même. Ouvrez-la'}, sélectionnez tout le texte (Ctrl+A) et copiez-le (Ctrl+C), ou faites une capture d'écran.</p></div>
+  <div class="fld"><label for="i_text">2. Collez ici le texte de la page, une capture ou un PDF (Ctrl+V, partout sur cet écran)</label><textarea id="i_text" rows="8" placeholder="Collez le texte (Ctrl+V). Une capture d'écran ou un PDF peuvent aussi être collés ici.">${esc(S.iaText || '')}</textarea></div>
+  <div class="fld"><div class="row"><button data-a="paste">📋 Coller</button><button data-a="addshot">📷 Ajouter une photo ou capture</button><button data-a="addpdf">📄 Ajouter un PDF</button><span class="alias">${S.shots.length ? S.shots.length + ' image(s) ajoutée(s)' : ''}</span>${S.shots.length ? '<button class="s" data-a="clearshots">Retirer les images</button>' : ''}</div></div>
+  <div class="row"><button class="p" data-a="iaread" ${ok ? '' : 'disabled'}>Lire avec l'IA</button><span id="iastate" class="alias"></span></div>
+  <p class="alias">Vous relisez et corrigez ensuite avant d'enregistrer.</p>
+  <div class="fld" style="margin-top:22px"><label>Ou un fichier Markdown (recette ou sauvegarde)</label><button data-a="importmd">📝 Importer un fichier Markdown</button></div></div>`;
+}
+
+/** Envoie le texte et les images à l'IA ; ouvre le formulaire pré-rempli. */
+async function iaRead() {
+  S.iaUrl = C.normUrl($('i_url').value); S.iaText = $('i_text').value.trim();
+  const byUrl = !!(S.iaUrl && Store.sample?.url);
+  if (!S.iaText && !S.shots.length && !byUrl) return toast(S.iaUrl ? 'Ouvrez la page, copiez son texte et collez-le en 2.' : 'Collez un texte ou ajoutez une image.');
+  const btn = document.querySelector('[data-a=iaread]'); btn.disabled = true; $('iastate').textContent = 'L\'IA lit la recette… (jusqu\'à une minute)';
+  const folders = META.folders.map(f => fname(f.id));
+  const prompt = 'Extrais UNE recette de cuisine du contenu ci-dessous (texte copié d\'une page web, d\'une publication Facebook, d\'un PDF, ou images).\n' +
+    'Règles : n\'invente rien ; laisse vide ce qui manque. Réponds en français.\n' +
+    '- ingredients : une ligne par ingrédient au format « quantité unité ingrédient » (ex. « 200 g chocolat », « 2 c. à soupe huile », « 1 pincée sel »). Unités : g, kg, ml, cl, l, c. à soupe, c. à café, pincée, gousse, tranche, ou rien pour une pièce (« 3 œufs »).\n' +
+    '- steps : une étape par élément, sans numéro ; uniquement des actions de cuisine ; écris à la 2e personne du singulier (ex. « Coupe les oignons. »).\n' +
+    '- Ignore : introduction, anecdotes, conseils et astuces, note de l\'auteur, accord mets-vins, publicités, ustensiles, avis, menus du site. comments : "".\n' +
+    '- portions : nombre de personnes indiqué dans la recette ; 0 s\'il n\'est pas indiqué (n\'invente pas).\n' +
+    '- tags : 1 à 4 tags courts en minuscules ; préfère ceux-ci s\'ils conviennent : ' + knownTags().join(', ') + '.\n' +
+    '- folder : le dossier le plus adapté parmi cette liste, écrit exactement pareil, ou "" : ' + (folders.join(' | ') || '(aucun)') + '.\n' +
+    'Réponds uniquement en JSON : {"title":"","summary":"","portions":4,"ingredients":[],"steps":[],"nutrition":"","comments":"","tags":[],"folder":""}\n\n' +
+    (byUrl ? 'Lis aussi la page de ce lien (si elle est inaccessible, utilise seulement le contenu ci-dessous).\n' : '') +
+    (S.iaUrl ? 'Lien d\'origine : ' + S.iaUrl + '\n' : '') + 'Contenu :\n' + S.iaText.slice(0, 60000);
+  try {
+    const opts = {}; if (S.shots.length) opts.images = S.shots; if (byUrl) opts.url = true;
+    const ai = await Store.sample.json(prompt, opts);
+    const d = C.fromAi(ai, META.folders, S.iaUrl);
+    if (!d.title && !d.ing.length && !d.steps.length) { $('iastate').textContent = 'Aucune recette trouvée. Vérifiez le texte collé.'; btn.disabled = false; return; }
+    d.ingText = d.ing.map(i => C.ingLine(i, 1, 1, 'metric')).join('\n');
+    S.draft = d; S.shots = []; S.iaText = ''; S.iaUrl = '';
+    go('addman'); toast('Recette lue : relisez puis enregistrez.');
+  } catch (e) {
+    console.warn(e);
+    const m = { not_granted: 'IA non autorisée.', rate_limited: 'Trop de demandes : réessayez plus tard.', images_unavailable: 'Les images ne peuvent pas être envoyées ici.', image_rejected: 'Image refusée (format ou taille).', invalid_json: 'Réponse illisible : réessayez.', bad_key: 'Clé IA refusée : vérifiez-la dans les Réglages.' }[e.code];
+    if ($('iastate')) { $('iastate').textContent = m || 'Lecture impossible (' + (e.code || e.message) + ').'; btn.disabled = false; }
+  }
+}
+
+function addman() {
+  const d = S.draft, f = (l, h) => `<div class="fld"><label>${l}</label>${h}</div>`;
+  return `<div class="row ttl"><h1>Saisie manuelle</h1><button data-a="add">✕ Annuler</button></div><div class="sheet">
+  ${f('Titre', `<input type="text" id="m_title" value="${esc(d.title)}">`)}
+  ${f('Photo(s)', `<div class="photos">${d.photos.map(p => `<div><img src="${esc(Store.photoSrc(p))}" data-ph="${esc(p)}" alt=""><button class="s" data-a="rmdraftphoto" data-v="${esc(p)}">✕</button></div>`).join('')}</div><button data-a="addphoto">📷 Ajouter une ou plusieurs photos</button>`)}
+  ${f('Résumé', `<textarea id="m_summary" rows="2">${esc(d.summary)}</textarea>`)}
+  ${folderFields(d.folder, d.aliases)}
+  ${f('Tags', (S.tagEdit = d.tags, tagEditor()))}
+  ${f('Nombre de portions', `<input type="number" id="m_portions" min="1" max="20" value="${d.portions || ''}" style="width:90px${d.portions ? '' : ';outline:3px solid var(--btn)'}">${d.portions ? '' : ' <span class="alias">Non trouvé dans la recette : indiquez-le.</span>'}`)}
+  ${f('Ingrédients', `<textarea id="m_ing" rows="5" placeholder="Un par ligne, ex. : 200 g chocolat">${esc(d.ingText || '')}</textarea>`)}
+  ${f('Étapes', `<textarea id="m_steps" rows="5" placeholder="Une étape par ligne">${esc(d.steps.join('\n'))}</textarea>`)}
+  ${f('Valeurs nutritionnelles (par portion)', `<input type="text" id="m_nutri" value="${esc(d.nutri)}" placeholder="kcal, lipides, glucides…">`)}
+  ${f('Commentaires', `<textarea id="m_comments" rows="2">${esc(d.comments)}</textarea>`)}
+  <p class="alias">Tous les champs sont facultatifs.</p><button class="p" data-a="savemanual">Enregistrer</button></div>`;
+}
+
+/** Recopie le formulaire de saisie dans le brouillon. */
+function readManual() {
+  const d = S.draft, v = id => $(id).value;
+  d.title = v('m_title').trim(); d.summary = v('m_summary').trim();
+  [d.folder, d.aliases] = readFolder();
+  d.tags = S.tagEdit.slice();
+  d.portions = d.view = +v('m_portions') > 0 ? C.clampPortions(+v('m_portions')) : 0;
+  d.ingText = v('m_ing');
+  d.ing = d.ingText.split('\n').map(x => x.trim()).filter(Boolean).map(C.parseIngredient);
+  d.steps = v('m_steps').split('\n').map(x => x.trim()).filter(Boolean);
+  d.nutri = v('m_nutri').trim(); d.comments = v('m_comments').trim();
+}
+
+/* ---------------- Fenêtres ---------------- */
+
+function modal(html) { $('modal').innerHTML = `<div class="modal" data-a="modalbg"><div role="dialog" aria-modal="true">${html}</div></div>`; const f = $('modal').querySelector('input,select,textarea,button'); f && f.focus(); }
+function closeM() { $('modal').innerHTML = ''; }
+const btns = (okA, okL = 'OK', extra = '') => `<div class="row" style="margin-top:14px"><button class="p" data-a="${okA}">${okL}</button>${extra}<button data-a="close">Annuler</button></div>`;
+
+/** Réglages hors Claude : dépôt GitHub et clé IA, gardés sur cet appareil seulement. */
+function syncFields() {
+  const g = LS('mcr.gh') || {}, ai = LS('mcr.ai') || {};
+  return `<details class="fld" ${g.repo ? '' : 'open'}><summary><b>Synchronisation et IA</b></summary>
+  <label for="g_repo">Dépôt des recettes (GitHub)</label><input type="text" class="f" id="g_repo" placeholder="GusMuche/recettes-donnees" value="${esc(g.repo || '')}">
+  <label for="g_tok">Code d'accès GitHub</label><input type="password" class="f" id="g_tok" autocomplete="off" value="${esc(g.token || '')}">
+  <label for="g_ai">Clé IA Gemini (gratuite : <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>)</label><input type="password" class="f" id="g_ai" autocomplete="off" value="${esc(ai.key || '')}">
+  <p class="alias">Gardés seulement sur cet appareil. À saisir une fois par appareil.</p>
+  <button class="s" data-a="savesync">Enregistrer et recharger</button></details>`;
+}
+
+function settingsM() {
+  const sec = C.SECTIONS.map(([k, l]) => `<label style="display:block"><input type="checkbox" class="secshow" value="${k}" ${META.hidden[k] ? '' : 'checked'}> ${l}</label>`).join('');
+  modal(`<h3>Réglages</h3>
+  <div class="fld"><label for="s_theme">Thème</label><select class="f" id="s_theme"><option value="light">Clair</option><option value="dark" ${META.theme === 'dark' ? 'selected' : ''}>Sombre</option></select></div>
+  <div class="fld"><label for="s_units">Unités</label><select class="f" id="s_units">${[['metric', 'Métrique (g, ml)'], ['us', 'Impérial US (oz, lb)'], ['cups', 'Tasses et cuillères']].map(([k, l]) => `<option value="${k}" ${k === META.units ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <div class="fld"><label>Sections à afficher</label>${sec}</div>
+  <div class="fld"><label>Tags</label><span class="alias">Cliquez sur un tag pour le renommer ou le supprimer.</span><div>${knownTags().map(t => `<button class="tag" style="background:${esc(tagColor(t))};border:0;min-height:32px;cursor:pointer" data-a="tagmanage" data-v="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="alias">Aucun tag</span>'}</div></div>
+  <div class="fld"><label>Données</label><div class="row"><button class="s" data-a="importmd">Importer</button><button class="s" data-a="exportall">Sauvegarde complète</button></div>
+  <p class="alias">Sauvegarde complète : recettes, dossiers, tags et photos dans un seul fichier. « Importer » accepte ce fichier ou des recettes Markdown.</p>
+  <p class="alias">${{ db: 'Vos recettes sont gardées dans votre espace Claude, privé.', gh: 'Vos recettes sont gardées dans votre dépôt GitHub privé ; chaque version est conservée.', local: 'Mode local : recettes gardées dans ce navigateur.' }[Store.mode]}</p></div>
+  <div class="fld"><label>Corbeille</label><button class="s" data-a="trash">🗑 Corbeille (${Object.keys(T).length})</button><p class="alias">Recettes supprimées, gardées 30 jours.</p></div>
+  ${window.claude ? '' : syncFields()}
+  <details class="fld"><summary>Réinitialiser l'app</summary><p class="warn">Efface dossiers, tags et réglages. Les recettes et photos vont dans la corbeille (30 jours). Pensez à la sauvegarde complète avant.</p>
+  <label for="slideall"><b>Glisse jusqu'au bout pour tout effacer →</b></label><input type="range" class="slide" id="slideall" min="0" max="100" value="0" data-ch="slide" data-do="resetall"></details>
+  ${btns('savesettings', 'Enregistrer')}`);
+}
+
+function exportM() {
+  const r = R[S.r], hid = C.hiddenNames(META.hidden);
+  modal(`<h3>Exporter</h3>
+  <div class="fld"><label for="x_fmt">Format</label><select class="f" id="x_fmt"><option value="pdf">PDF</option><option value="md">Markdown</option><option value="txt">TXT</option></select></div>
+  <div class="fld"><label for="x_n">Personnes : <b id="x_nv">${S.n}</b></label><input type="range" id="x_n" min="1" max="20" value="${S.n}" data-in="xn"></div>
+  ${r.photos.length ? `<div class="fld"><label for="x_img">Images</label><select class="f" id="x_img"><option value="1">Une seule</option><option value="all">Toutes</option></select></div>` : ''}
+  <p class="alias">Les quantités sont calculées pour ce nombre. La recette enregistrée ne change pas.</p>
+  ${hid.length ? `<p class="note">⚠ Sections masquées dans les Réglages, non exportées : ${esc(hid.join(', '))}.</p>` : ''}
+  ${btns('doexport', 'Exporter')}`);
+}
+
+/** Vérifie les ingrédients ; propose des corrections (IA si disponible). then(r) = enregistrement. */
+async function checkIngredients(r, then) {
+  const line = i => C.ingLine(i, r.portions, r.portions, 'metric'), bad = C.toCheck(r.ing).map(line);
+  if (!bad.length) return then(r);
+  modal(`<h3>Ingrédients à vérifier</h3><p>Quantité ou unité non reconnue : ces lignes fausseraient le calcul des portions et des unités.</p>
+  <ul>${bad.map(l => `<li>${esc(l)}</li>`).join('')}</ul><div id="aisug" class="warn">${Store.sample ? 'L\'IA prépare des suggestions…' : 'Conseil : commencez la ligne par une quantité, ex. « 1 pincée sel » ou « 5 g sel ».'}</div>
+  <div class="row" style="margin-top:14px"><button class="p" data-a="aiapply" hidden id="aiapply">Appliquer les suggestions</button><button data-a="savewithout">Enregistrer tel quel</button><button data-a="close">Corriger</button></div>`);
+  checkIngredients.pending = { r, then, sug: null };
+  if (!Store.sample) return;
+  try {
+    const out = await Store.sample.json(
+      'Tu aides à encoder des ingrédients de recette pour recalculer les portions. Recette : « ' + (r.title || 'sans titre') + ' » pour ' + r.portions + ' portions.\n' +
+      'Pour chaque ligne ci-dessous (sans quantité chiffrée ou avec une unité non reconnue), propose une ligne corrigée au format « quantité unité ingrédient » (ex. « 1 pincée sel », « 5 g sel », « 2 verres de lait » → « 40 cl lait »). Unités possibles : g, kg, ml, cl, l, c. à soupe, c. à café, tasse, pincée, gousse, tranche, ou rien pour une pièce. Convertis une unité inconnue en une de ces unités. Garde le nom en français.\n' +
+      'Si la ligne contient plusieurs ingrédients, sépare-les par « ; ».\n' +
+      'Réponds en JSON uniquement : [{"ligne": "...", "suggestion": "..."}], « ligne » recopiée exactement.\nLignes :\n' + bad.map(l => '- ' + l).join('\n'),
+      { modelTier: 'quick' });
+    const sug = (Array.isArray(out) ? out : []).filter(x => x && typeof x.ligne === 'string' && typeof x.suggestion === 'string');
+    const box = $('aisug'); if (!box || !sug.length) { box && (box.textContent = 'Pas de suggestion.'); return; }
+    checkIngredients.pending.sug = sug;
+    box.innerHTML = '<b>Suggestions de l\'IA</b> (à vérifier) :<ul>' + sug.map(s => `<li>${esc(s.ligne)} → <b>${esc(s.suggestion)}</b></li>`).join('') + '</ul>';
+    $('aiapply').hidden = false;
+  } catch (e) {
+    const box = $('aisug'); if (box) box.textContent = 'Suggestions IA indisponibles. Conseil : commencez la ligne par une quantité, ex. « 1 pincée sel ».';
+  }
+}
+
+/* ---------------- Export ---------------- */
+
+/** Enregistre un fichier via la capacité downloads ; sinon l'affiche pour copie. */
+async function saveFile(filename, data, textForCopy) {
+  if (Store.dl) {
+    try { await Store.dl.save({ filename, data }); toast('Fichier prêt : ' + filename); return; }
+    catch (e) { if (e.code === 'declined') return; console.warn(e); }
+  }
+  if (!window.claude) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' }));
+    a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Fichier prêt : ' + filename); return;
+  }
+  if (textForCopy == null) { toast('Téléchargement impossible ici.'); return; }
+  modal(`<h3>${esc(filename)}</h3><p class="alias">Téléchargement indisponible ici : copiez le texte.</p><textarea id="copytxt" rows="12">${esc(textForCopy)}</textarea>${btns('copy', 'Copier')}`);
+}
+
+function loadJsPdf() {
+  if (window.jspdf) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js'; s.onload = res; s.onerror = () => rej(new Error('jsPDF')); document.head.appendChild(s); });
+}
+const imgSize = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([4, 3]); i.src = src; });
+
+/** PDF A4 : sections non vides uniquement, quantités pour n portions. */
+async function makePdf(r, n, imgs) {
+  await loadJsPdf();
+  const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const X = 18, W = 174, B = 282; let y = 20;
+  const txt = (t, size = 11, style = 'normal', after = 1.5) => {
+    d.setFont('helvetica', style); d.setFontSize(size);
+    for (const l of d.splitTextToSize(String(t), W)) { if (y > B) { d.addPage(); y = 20; } d.text(l, X, y); y += size * 0.45; }
+    y += after;
+  };
+  const head = t => { y += 3; txt(t, 14, 'bold', 2); };
+  txt(r.title || 'Sans titre', 22, 'bold', 4);
+  for (const src of imgs) {
+    const [iw, ih] = await imgSize(src); let w = W, h = W * ih / iw; if (h > 110) { h = 110; w = h * iw / ih; }
+    if (y + h > B) { d.addPage(); y = 20; }
+    d.addImage(src, 'JPEG', X, y, w, h); y += h + 5;
+  }
+  if (r.summary) { head('Résumé'); txt(r.summary); }
+  if (r.ing.length) { head(`Ingrédients (pour ${n} portion${n > 1 ? 's' : ''})`); r.ing.forEach(i => txt('•  ' + C.ingLine(i, r.portions, n, META.units), 11, 'normal', 0.5)); }
+  if (r.steps.length) { head('Étapes'); r.steps.forEach((s, k) => txt(`${k + 1}.  ${s}`, 12, 'normal', 2)); }
+  if (r.nutri) { head(C.nutriTitle(r)); txt(r.nutri); }
+  if (r.comments) { head('Commentaires'); txt(r.comments); }
+  return d.output('blob');
+}
+
+async function doExport() {
+  const r = C.visibleCopy(R[S.r], META.hidden), fmt = $('x_fmt').value, n = +$('x_n').value, all = $('x_img') && $('x_img').value === 'all';
+  closeM();
+  const ids = r.photos.slice(0, all ? undefined : 1);
+  const name = slug(r.title);
+  try {
+    if (fmt === 'txt') { const t = C.toText(r, { n, sys: META.units }); return saveFile(name + '.txt', t, t); }
+    toast('Préparation…');
+    const imgs = []; for (const p of ids) { try { imgs.push(await srcToDataUrl(await Store.photoUrl(p))); } catch (e) { console.warn(e); } }
+    if (fmt === 'md') {
+      const md = C.toMarkdown(r, { n, sys: META.units, folderName: fname(r.folder), images: imgs });
+      return saveFile(name + '.md', md, C.toMarkdown(r, { n, sys: META.units, folderName: fname(r.folder) }));
+    }
+    saveFile(C.pdfName(r.title), await makePdf(r, n, imgs));
+  } catch (e) { console.warn(e); toast('Export impossible (' + e.message + ').'); }
+}
+
+/** Estimation nutritionnelle par l'IA, après confirmation (CSC 5.6). */
+async function estimateNutri() {
+  const r = structuredClone(R[S.r]);
+  if (!r.ing.length) { closeM(); return toast('Ajoutez d\'abord les ingrédients.'); }
+  if (!Store.sample) { closeM(); return toast('IA indisponible ici.'); }
+  const b = document.querySelector('[data-a=estimateok]'); b.disabled = true; $('eststate').textContent = 'Calcul en cours…';
+  const prompt = 'Estime les valeurs nutritionnelles PAR PORTION de cette recette pour ' + r.portions + ' portions. Réponds en français.\n' +
+    'Format : une ligne courte, ex. « 450 kcal · protéines 20 g · glucides 50 g · lipides 18 g · fibres 4 g ».\n' +
+    'Réponds uniquement en JSON : {"nutrition":""}\n\nRecette : ' + (r.title || 'sans titre') + '\nIngrédients :\n' +
+    r.ing.map(i => C.ingLine(i, r.portions, r.portions, 'metric')).join('\n');
+  try {
+    const ai = await Store.sample.json(prompt);
+    const t = ai && typeof ai.nutrition === 'string' ? ai.nutrition.trim() : '';
+    if (!t) throw Object.assign(new Error('vide'), { code: 'invalid_json' });
+    r.nutri = t; r.nutriEst = true; await Store.saveRecipe(r); closeM(); draw(); toast('Valeurs estimées.');
+  } catch (e) { console.warn(e); if ($('eststate')) { $('eststate').textContent = 'Estimation impossible (' + (e.code || e.message) + ').'; b.disabled = false; } }
+}
+
+/* ---------------- Import Markdown ---------------- */
+
+/** Trouve (ou crée) le dossier d'après son chemin « A / B ». */
+function folderByPath(path) {
+  if (!path) return '';
+  if (META.folders.some(f => f.id === path)) return path;
+  let parent = '';
+  for (const name of path.split('/').map(x => x.trim()).filter(Boolean)) {
+    let f = META.folders.find(x => x.parent === parent && x.name.toLowerCase() === name.toLowerCase());
+    if (!f) { f = { id: C.uid(), name, parent }; META.folders.push(f); }
+    parent = f.id;
+  }
+  return parent;
+}
+
+/** Fichier de sauvegarde complète : choix Fusionner ou Remplacer (CSC 6). */
+function askBackup(data) {
+  A.bkmerge.data = data;
+  modal(`<h3>Importer la sauvegarde</h3><p>${data.recipes.length} recette(s) dans le fichier.</p>
+  <p><b>Fusionner</b> : ajoute à vos recettes. <b>Remplacer</b> : efface tout et remplace.</p>
+  ${btns('bkmerge', 'Fusionner', '<button data-a="bkreplace">Remplacer</button>')}`);
+}
+
+/** Applique la sauvegarde. mode 'merge' (choix des doublons) ou 'replace'. */
+async function applyBackup(mode, choice) {
+  const d = A.bkmerge.data; closeM(); toast('Import en cours…');
+  // Photos : chaque photo du fichier reçoit un nouvel identifiant.
+  const ids = {};
+  for (const [old, url] of Object.entries(d.photos)) {
+    try { ids[old] = await Store.addPhoto(await (await fetch(url)).blob()); } catch (e) { console.warn(e); }
+  }
+  d.recipes.forEach(r => r.photos = r.photos.map(p => ids[p]).filter(Boolean));
+  let save;
+  if (mode === 'replace') {
+    for (const r of recipes()) await Store.deleteRecipe(r.id);
+    META = Object.assign(defMeta(), META, d.meta); save = d.recipes;
+  } else {
+    const m = C.mergeBackup(META, recipes(), d, choice);
+    Object.assign(META, m.meta); save = m.save;
+  }
+  for (const r of save) await Store.saveRecipe(r);
+  await Store.saveMeta();
+  toast(save.length + ' recette(s) importée(s).'); S.f = ''; S.tgs = []; go('home');
+}
+
+async function importFiles(files) {
+  if (files.length === 1) {
+    let data = null; try { data = C.readBackup(await files[0].text()); } catch (e) { return toast('Sauvegarde illisible.'); }
+    if (data) return askBackup(data);
+  }
+  let n = 0, metaChanged = false;
+  const before = META.folders.length;
+  for (const file of files) {
+    const text = await file.text();
+    for (const part of text.split(/\n<!-- recette -->\n/)) {
+      if (!part.trim()) continue;
+      const r = C.fromMarkdown(part);
+      r.id = C.uid(); r.folder = folderByPath(r.folder); r.aliases = []; r.photos = []; r.created = '';
+      if (!r.title && !r.ing.length && !r.steps.length) continue;
+      await Store.saveRecipe(r); n++;
+    }
+  }
+  metaChanged = META.folders.length !== before;
+  if (metaChanged) await Store.saveMeta();
+  toast(n ? `${n} recette${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune recette trouvée dans le fichier.');
+  go('home');
+}
+
+/* ---------------- Étapes faites (CSC 5.2) ---------------- */
+/** Étapes cochées par recette ; gardées le temps de la session seulement. */
+const DONE = {};
+/** Liste des étapes : clic sur le numéro ou sur ✓ pour griser l'étape. */
+function stepsList(r) {
+  const d = DONE[r.id] || [];
+  return `<ol class="steps chk">${r.steps.map((s, k) => `<li class="${d.includes(k) ? 'done' : ''}"><button class="num" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">${k + 1}</button><span class="txt">${C.stepHtml(s, META.units)}</span><button class="ok s" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">✓</button></li>`).join('')}</ol>`;
+}
+
+/* ---------------- Plein écran des étapes ---------------- */
+
+function cook() {
+  const r = R[S.r];
+  $('modal').innerHTML = `<div class="cook"><div class="row cookbar"><h1 style="margin-right:auto">${esc(r.title)}</h1><button class="p" data-a="cookclose">✕ Quitter</button></div>
+  <p class="alias" style="max-width:900px;margin:0 auto">Faites défiler pour voir toutes les étapes.</p>${stepsList(r)}</div>`;
+  try { const p = document.documentElement.requestFullscreen?.(); p && p.catch(() => {}); } catch (e) {}
+}
+
+/* ---------------- Navigation et actions ---------------- */
+
+/** Étapes en édition : champ toujours ouvert, enregistré en quittant l'édition (décision Gaël 2026-12-16). */
+/** Hauteur du bandeau, pour coller la barre d'édition dessous. */
+const setHh = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+addEventListener('resize', setHh); setHh();
+function flushSteps() {
+  if (S.stepsDraft == null || !R[S.r]) return;
+  const r = structuredClone(R[S.r]), steps = S.stepsDraft.split('\n').map(x => x.trim()).filter(Boolean);
+  S.stepsDraft = null;
+  if (steps.join('\n') !== r.steps.join('\n')) { r.steps = steps; Store.saveRecipe(r); }
+}
+function draw() { $('app').innerHTML = { home, fiche, addia, addman }[S.v](); markTa(); fitTags(); }
+// iPhone : 1 ligne glissable ; 2 lignes seulement si les tags remplissent plus de 2 largeurs d'écran, fondu à droite tant qu'il en reste à voir en glissant.
+const tagsMore = s => s.classList.toggle('more', s.scrollLeft + s.clientWidth < s.scrollWidth - 2);
+function fitTags() {
+  const s = document.querySelector('.side'); if (!s) return;
+  s.classList.remove('two', 'more');
+  if (matchMedia('(max-width:640px)').matches && s.scrollWidth > 2 * s.clientWidth) s.classList.add('two');
+  tagsMore(s);
+}
+addEventListener('resize', fitTags);
+addEventListener('scroll', e => e.target.classList && e.target.classList.contains('side') && tagsMore(e.target), true);
+/**
+ * Zones de texte : repères visibles des retours à la ligne (↵) et des paragraphes (¶, ligne vide).
+ * Un calque derrière la zone recopie le texte (invisible) et place les repères.
+ */
+function markTa() {
+  document.querySelectorAll('textarea:not([data-mk]):not([readonly])').forEach(ta => {
+    ta.dataset.mk = 1;
+    const w = document.createElement('div'), m = document.createElement('div');
+    w.className = 'taw'; m.className = 'tam'; m.setAttribute('aria-hidden', 'true');
+    ta.before(w); w.append(m, ta);
+    const up = () => {
+      const L = ta.value.split('\n');
+      m.innerHTML = L.map((l, i) => i === L.length - 1 ? esc(l) : l.trim() ? esc(l) + '<span class="nl"></span>' : '<span class="par"></span>').join('\n') + '\n';
+      m.scrollTop = ta.scrollTop;
+    };
+    ta.addEventListener('input', up); ta.addEventListener('scroll', () => m.scrollTop = ta.scrollTop); up();
+  });
+}
+/** Redessine après une mise à jour distante, sauf si l'utilisateur est en train d'écrire. */
+function redraw() { if (S.v === 'addman' || S.v === 'addia' || S.field || S.edit || $('modal').innerHTML) return; draw(); }
+function go(v, id) {
+  S.v = v; S.field = null;
+  if (id !== undefined) { S.r = id; S.n = R[id].view; S.edit = false; S.empty = false; S.stepsDraft = null; }
+  draw(); window.scrollTo(0, 0);
+}
+
+/** Applique l'éditeur de zone ouvert. */
+function commitField() {
+  const r = structuredClone(R[S.r]), k = S.field, v = $('fe') ? $('fe').value : '';
+  if (k === 'title') r.title = v.trim();
+  else if (k === 'folder') [r.folder, r.aliases] = readFolder();
+  else if (k === 'steps') r.steps = v.split('\n').map(x => x.trim()).filter(Boolean);
+  else if (k === 'ing') {
+    r.portions = C.clampPortions(+$('fe2').value);
+    r.ing = v.split('\n').map(x => x.trim()).filter(Boolean).map(C.parseIngredient);
+    return checkIngredients(r, x => { S.field = null; S.n = x.view; Store.saveRecipe(x); closeM(); draw(); });
+  } else {
+    if (k === 'nutri' && v.trim() !== r.nutri) r.nutriEst = false;  // texte modifié à la main : plus « estimées »
+    r[k] = v.trim();
+  }
+  S.field = null; Store.saveRecipe(r); draw();
+}
+
+const A = {
+  home: () => { flushSteps(); S.edit = false; go('home'); },
+  settings: settingsM,
+  savesync: () => {
+    const repo = $('g_repo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''), token = $('g_tok').value.trim(), key = $('g_ai').value.trim();
+    const ai = LS('mcr.ai') || {}; ai.key = key; localStorage.setItem('mcr.ai', JSON.stringify(ai));
+    if (repo && token) localStorage.setItem('mcr.gh', JSON.stringify({ repo, token })); else localStorage.removeItem('mcr.gh');
+    localStorage.removeItem('mcr.ghcache'); location.reload();
+  },
+  trash: () => {
+    const ids = Object.keys(T).sort((a, b) => T[b].deleted.localeCompare(T[a].deleted));
+    modal(`<h3>Corbeille</h3><p class="alias">Les recettes supprimées sont gardées 30 jours, puis effacées.</p>
+    ${ids.length ? `<ul>${ids.map(id => `<li>${esc(T[id].r.title || 'Sans titre')} <span class="alias">(supprimée le ${esc(T[id].deleted)})</span> <button class="s" data-a="restore" data-v="${esc(id)}">Restaurer</button></li>`).join('')}</ul>` : '<p>La corbeille est vide.</p>'}
+    <div class="row"><button data-a="settings">Retour</button></div>`);
+  },
+  restore: async v => { const t = T[v].r.title || 'Sans titre'; Store.restoreRecipe(v); A.trash(); draw(); toast(`« ${t} » restaurée.`); },
+  close: closeM,
+  modalbg: (v, el, ev) => { if (ev.target === el) closeM(); },
+  add: () => go('home'),
+  ia: () => go('addia'),
+  iaread: iaRead,
+  openurl: () => {
+    const u = C.normUrl($('i_url').value); if (!u) return;
+    $('i_url').value = u;
+    const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.click();
+  },
+  addshot: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; $('pickshot').click(); },
+  stepdone: (v, el) => {
+    const k = +v, d = DONE[S.r] ||= [];
+    d.includes(k) ? d.splice(d.indexOf(k), 1) : d.push(k);
+    el.closest('li').classList.toggle('done', d.includes(k));
+    const rb = document.querySelector('[data-a=resetsteps]'); if (rb) rb.disabled = !d.length;
+  },
+  paste: () => { $('i_text').focus(); toast('Appuie sur Ctrl+V (ou appui long › Coller).'); },
+  addpdf: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; $('pickpdf').click(); },
+  clearshots: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; S.shots = []; draw(); },
+  addtag: v => addTags(v),
+  addtagtxt: () => { addTags($('tagin').value); },
+  rmtag: v => { S.tagEdit.splice(S.tagEdit.indexOf(v), 1); drawTags(); },
+  manual: () => { S.draft = C.emptyRecipe(); S.draft.folder = S.f; go('addman'); },
+  open: v => go('fiche', v),
+  folder: v => { S.f = v; draw(); },
+  /** Clic : ajoute ou retire le tag du filtre (recettes avec tous les tags choisis) ; « Tous » vide le filtre. */
+  tag: v => { S.tgs = !v ? [] : S.tgs.includes(v) ? S.tgs.filter(t => t !== v) : [...S.tgs, v]; draw(); },
+  later: () => { S.invite = false; draw(); },
+  startfolders: () => { START.forEach(name => META.folders.push({ id: C.uid(), name, parent: '' })); Store.saveMeta(); draw(); },
+  newfolder: v => {
+    const p = v ? fname(v) : '';
+    modal(`<h3>${p ? 'Nouveau sous-dossier dans « ' + esc(p) + ' »' : 'Nouveau dossier'}</h3><input type="text" id="nf" placeholder="Nom">${btns('createfolder', 'Créer')}`);
+    A.newfolder.parent = v;
+  },
+  createfolder: () => {
+    const name = $('nf').value.trim(); if (!name) return;
+    const f = { id: C.uid(), name, parent: A.newfolder.parent || '' };
+    META.folders.push(f); Store.saveMeta(); closeM(); S.f = f.id; draw();
+  },
+  editfolder: () => {
+    const f = META.folders.find(x => x.id === S.f);
+    modal(`<h3>Dossier « ${esc(f.name)} »</h3><div class="fld"><label for="rf">Nom</label><input type="text" id="rf" value="${esc(f.name)}"></div>${btns('renamefolder', 'Renommer', '<button data-a="delfolder">Supprimer</button>')}`);
+  },
+  renamefolder: () => { const n = $('rf').value.trim(); if (!n) return; META.folders.find(x => x.id === S.f).name = n; Store.saveMeta(); closeM(); draw(); },
+  /** Suppression d'un dossier ; s'il contient des recettes : glisser pour valider (décision Gaël 2026-12-16). */
+  delfolder: () => {
+    const f = META.folders.find(x => x.id === S.f), p = A.delfolder.p = C.folderDeletePlan(META.folders, recipes(), f.id), subs = p.ids.length - 1;
+    const head = `<h3>Supprimer « ${esc(f.name)} »${subs ? ` et ${subs} sous-dossier(s)` : ''} ?</h3>`;
+    const al = p.unalias.length ? '<p>Les raccourcis vers ce dossier seront retirés (ces recettes restent ailleurs).</p>' : '';
+    if (!p.del.length) return modal(head + al + btns('delfolderok', 'Supprimer'));
+    modal(`${head}<p class="warn"><b>${p.del.length} recette(s) iront dans la corbeille</b> (30 jours, Réglages), avec leurs photos :</p>
+    <ul>${p.del.slice(0, 10).map(id => `<li>${esc(R[id].title || 'Sans titre')}</li>`).join('')}${p.del.length > 10 ? '<li>…</li>' : ''}</ul>${al}
+    <label for="slide"><b>Glisse jusqu'au bout pour supprimer →</b></label><input type="range" class="slide" id="slide" min="0" max="100" value="0" data-ch="slide" data-do="delfolderok">
+    <div class="row"><button data-a="close">Annuler</button></div>`);
+  },
+  delfolderok: async () => {
+    const p = A.delfolder.p, f = META.folders.find(x => x.id === p.ids[0]); closeM();
+    for (const id of p.del) await Store.deleteRecipe(id);
+    for (const id of p.unalias) { const r = structuredClone(R[id]); r.aliases = r.aliases.filter(a => !p.ids.includes(a)); await Store.saveRecipe(r); }
+    META.folders = META.folders.filter(x => !p.ids.includes(x.id)); S.f = f.parent || ''; await Store.saveMeta(); draw();
+    toast(p.del.length ? `Dossier et ${p.del.length} recette(s) supprimés.` : 'Dossier supprimé.');
+  },
+  tagcolor: () => modal(`<h3>Couleur du tag « ${esc(S.tgs[0])} »</h3><div>${PAL.map(c => `<button class="sw" aria-label="Couleur ${c}" style="background:${c};${tagColor(S.tgs[0]) === c ? 'border-color:var(--btn);border-width:3px' : ''}" data-a="setcolor" data-v="${c}"></button>`).join('')}</div>`),
+  setcolor: v => { META.tagColors[S.tgs[0]] = v; Store.saveMeta(); closeM(); draw(); },
+  toggleedit: () => { flushSteps(); S.edit = !S.edit; S.field = null; draw(); },
+  field: v => { S.field = v; S.tagEdit = null; draw(); const e = $('fe'); e && e.focus(); },
+  fieldok: commitField,
+  fieldcancel: () => { S.field = null; S.tagEdit = null; draw(); },
+  empty: () => { S.empty = !S.empty; draw(); },
+  /** Efface toutes les données (Réglages, glisser-valider ; décision Gaël 2026-12-16). */
+  resetall: async () => {
+    closeM(); toast('Réinitialisation…');
+    for (const r of recipes()) await Store.deleteRecipe(r.id);
+    META = defMeta(); await Store.saveMeta(); applyTheme();
+    S.f = ''; S.tgs = []; S.invite = true; go('home'); toast('App réinitialisée.');
+  },
+  cook,
+  resetsteps: () => { delete DONE[S.r]; const rb = document.querySelector('[data-a=resetsteps]'); if (rb) rb.disabled = true; document.querySelectorAll('.steps li.done').forEach(l => l.classList.remove('done')); },
+  cookclose: () => { closeM(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); },
+  export: exportM,
+  doexport: doExport,
+  estimate: () => modal(`<h3>Estimer les valeurs nutritionnelles ?</h3><p>L'IA les calcule par portion à partir des ingrédients. Le texte actuel sera remplacé et marqué « estimées ».</p>
+    <p class="alias" id="eststate"></p>${btns('estimateok', 'Estimer')}`),
+  estimateok: estimateNutri,
+  copy: () => { navigator.clipboard.writeText($('copytxt').value).then(() => toast('Copié.'), () => { $('copytxt').select(); toast('Sélectionné : copiez avec Ctrl+C.'); }); },
+  addphoto: () => { if (S.v === 'addman') readManual(); $('pick').click(); },
+  rmphoto: v => { const r = structuredClone(R[S.r]); r.photos = r.photos.filter(p => p !== v); Store.removePhoto(v); Store.saveRecipe(r); draw(); },
+  rmdraftphoto: v => { readManual(); S.draft.photos = S.draft.photos.filter(p => p !== v); Store.removePhoto(v); draw(); },
+  delrecipe: () => modal(`<h3>Supprimer « ${esc(R[S.r].title || 'Sans titre')} » ?</h3><p>Elle reste 30 jours dans la corbeille (Réglages), puis elle est effacée.</p>${btns('delok', 'Supprimer')}`),
+  delok: () => { Store.deleteRecipe(S.r); closeM(); S.edit = false; go('home'); toast('Recette supprimée.'); },
+  savemanual: () => {
+    readManual();
+    const r = structuredClone(S.draft); r.id = C.uid(); delete r.ingText;
+    if (!r.title && !r.ing.length && !r.steps.length) return toast('Ajoutez au moins un titre, un ingrédient ou une étape.');
+    if (!r.portions) return modal(`<h3>Nombre de portions</h3><p>La recette ne l'indique pas. Pour combien de personnes est-elle prévue ?</p>
+      <input type="number" id="askpor" min="1" max="20" value="4" style="width:90px" data-enter="setpor">${btns('setpor', 'Continuer')}`);
+    checkIngredients(r, x => { Store.saveRecipe(x); closeM(); S.draft = null; go('fiche', x.id); toast('Recette enregistrée.'); });
+  },
+  setpor: () => { const n = +$('askpor').value; if (!(n > 0)) return; closeM(); $('m_portions').value = C.clampPortions(n); A.savemanual(); },
+  savewithout: () => { const p = checkIngredients.pending; p.then(p.r); },
+  aiapply: () => {
+    const p = checkIngredients.pending, map = new Map(p.sug.map(s => [s.ligne.trim(), s.suggestion]));
+    const line = i => C.ingLine(i, p.r.portions, p.r.portions, 'metric');
+    p.r.ing = p.r.ing.flatMap(i => C.toCheck([i]).length && map.has(line(i)) ? map.get(line(i)).split(';').map(x => x.trim()).filter(Boolean).map(C.parseIngredient) : [i]);
+    if (S.draft) S.draft.ingText = p.r.ing.map(i => C.ingLine(i, p.r.portions, p.r.portions, 'metric')).join('\n');
+    const still = C.toCheck(p.r.ing);
+    if (still.length) { closeM(); if (S.v === 'addman') draw(); toast('Encore ' + still.length + ' ligne(s) à vérifier : corrigez-les à la main.'); return; }
+    p.then(p.r);
+  },
+  /** Réglages > Tags : champ vide au départ ; vide = Supprimer, sinon Renommer (décision Gaël 2026-12-14). */
+  tagmanage: v => {
+    A.tagmanage.cur = v;
+    modal(`<h3>Tag « ${esc(v)} »</h3><div class="fld"><label for="tm">Nouveau nom (laisser vide pour supprimer)</label><input type="text" id="tm" value="" placeholder="Nouveau nom" data-in="tm" data-enter="tagapply"></div>
+    <p class="alias">Le changement s'applique à toutes les recettes.</p>
+    <div class="row" style="margin-top:14px"><button class="p" id="tmok" data-a="tagapply">Supprimer</button><button data-a="settings">Retour</button></div>`);
+  },
+  tagapply: async () => {
+    const from = A.tagmanage.cur, to = $('tm').value.trim().toLowerCase();
+    if (to === from) return settingsM();
+    for (const r of C.renameTag(recipes(), from, to)) await Store.saveRecipe(r);
+    META.tags = [...new Set(META.tags.flatMap(t => (t === from ? (to ? [to] : []) : [t])))];
+    if (to && META.tagColors[from] && !META.tagColors[to]) META.tagColors[to] = META.tagColors[from];
+    delete META.tagColors[from];
+    S.tgs = [...new Set(S.tgs.map(t => (t === from ? to : t)).filter(Boolean))];
+    await Store.saveMeta();
+    toast(to ? `Tag renommé en « ${to} ».` : `Tag « ${from} » supprimé.`);
+    draw(); settingsM();
+  },
+  savesettings: () => {
+    META.theme = $('s_theme').value; META.units = $('s_units').value;
+    META.hidden = {}; document.querySelectorAll('.secshow').forEach(c => { if (!c.checked) META.hidden[c.value] = true; });
+    applyTheme(); Store.saveMeta(); closeM(); draw();
+  },
+  importmd: () => { closeM(); $('pickmd').click(); },
+  exportall: async () => {
+    closeM(); if (!recipes().length) return toast('Aucune recette à exporter.');
+    toast('Préparation…');
+    const photos = {};
+    for (const r of recipes()) for (const p of r.photos) { try { photos[p] = await srcToDataUrl(await Store.photoUrl(p)); } catch (e) { console.warn(e); } }
+    saveFile('recettes-sauvegarde-' + today() + '.md', C.makeBackup(META, recipes(), photos));
+  },
+  bkmerge: () => {
+    const d = A.bkmerge.data, dups = C.duplicates(recipes(), d.recipes);
+    if (!dups.length) return applyBackup('merge', {});
+    modal(`<h3>Titres déjà présents</h3><p>Que faire pour chaque recette ?</p>
+    ${dups.map(x => `<div class="fld"><label>${esc(x.inc.title)}</label><select class="f bkdup" data-id="${esc(x.inc.id)}"><option value="skip">Ignorer</option><option value="both">Garder les deux</option><option value="replace">Remplacer</option></select></div>`).join('')}
+    ${btns('bkdupok', 'Importer')}`);
+  },
+  bkdupok: () => { const ch = {}; document.querySelectorAll('.bkdup').forEach(s => ch[s.dataset.id] = s.value); applyBackup('merge', ch); },
+  bkreplace: () => modal(`<h3>Tout remplacer ?</h3><p>Toutes vos recettes, dossiers et tags actuels seront remplacés par le fichier. Les recettes actuelles vont dans la corbeille (30 jours).</p>${btns('bkreplaceok', 'Remplacer')}`),
+  bkreplaceok: () => applyBackup('replace')
+};
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]'); if (!el || el.disabled) return;
+  const f = A[el.dataset.a]; if (f) f(el.dataset.v, el, ev);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && $('modal').innerHTML) { A.cookclose(); return; }
+  if (ev.key === 'Enter' && ev.target.dataset.enter) { ev.preventDefault(); A[ev.target.dataset.enter](); return; }
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.card,.edz,.tag[data-a]')) { ev.preventDefault(); ev.target.click(); }
+});
+document.addEventListener('input', ev => {
+  const k = ev.target.dataset.in;
+  if (k === 'por') { S.n = +ev.target.value; $('porv').textContent = S.n; $('ingl') && ($('ingl').innerHTML = ingList(R[S.r], S.n)); }
+  if (k === 'fsteps') S.stepsDraft = ev.target.value;
+  if (k === 'url') $('openurl').disabled = !ev.target.value.trim();
+  if (k === 'xn') $('x_nv').textContent = ev.target.value;
+  if (k === 'tm') $('tmok').textContent = ev.target.value.trim() ? 'Renommer' : 'Supprimer';
+});
+document.addEventListener('change', ev => {
+  if (ev.target.dataset.in === 'por') { const r = structuredClone(R[S.r]); r.view = S.n; Store.saveRecipe(r); }  // portions retenues (CSC 5.3)
+  if (ev.target.dataset.ch === 'slide') { if (+ev.target.value >= 95) A[ev.target.dataset.do](); else ev.target.value = 0; }
+  if (ev.target.dataset.ch === 'units') { META.units = ev.target.value; Store.saveMeta(); draw(); }
+});
+$('pick').addEventListener('change', async ev => {
+  const files = [...ev.target.files]; ev.target.value = '';
+  if (!files.length) return;
+  toast('Ajout des photos…');
+  const ids = [];
+  for (const f of files) { try { ids.push(await Store.addPhoto(f)); } catch (e) { console.warn(e); toast('Photo refusée : ' + f.name); } }
+  if (S.v === 'addman') { S.draft.photos.push(...ids); draw(); }
+  else { const r = structuredClone(R[S.r]); r.photos.push(...ids); await Store.saveRecipe(r); draw(); }
+});
+/** Captures pour l'import IA (non enregistrées comme photos de la recette). */
+function addShots(files) { const imgs = files.filter(f => /^image\//.test(f.type)); if (!imgs.length) return false; S.shots.push(...imgs); S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; draw(); return true; }
+/* ---------------- Import PDF (CSC 5.1) ---------------- */
+/** Charge pdf.js (cdnjs) une seule fois. Le « worker » est chargé comme script : pas de Worker externe. */
+let pdfLib = null;
+function loadPdfJs() {
+  const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const add = f => new Promise((ok, ko) => { const e = document.createElement('script'); e.src = base + f; e.onload = ok; e.onerror = ko; document.head.appendChild(e); });
+  return pdfLib ||= add('pdf.min.js').then(() => add('pdf.worker.min.js')).then(() => window.pdfjsLib)
+    .catch(e => { pdfLib = null; throw e; });
+}
+
+/** Extrait et nettoie le texte d'un PDF, puis l'ajoute dans la zone de texte de l'import. */
+async function readPdf(file) {
+  toast('Lecture du PDF…');
+  try {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let t = '';
+    for (let p = 1; p <= doc.numPages; p++) {
+      const c = await (await doc.getPage(p)).getTextContent();
+      t += c.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('') + '\n';
+    }
+    t = C.cleanPdfText(t);
+    if (!t) return toast('Aucun texte dans ce PDF. Faites plutôt une capture d\'écran.');
+    if ($('i_text')) { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; }
+    S.iaText = [S.iaText, t].filter(Boolean).join('\n\n'); draw(); toast('Texte du PDF ajouté en 2.');
+  } catch (e) { console.warn(e); toast('PDF illisible ou lecteur PDF indisponible.'); }
+}
+$('pickpdf').addEventListener('change', ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) readPdf(f); });
+$('pickshot').addEventListener('change', ev => { const f = [...ev.target.files]; ev.target.value = ''; addShots(f); });
+/** Ctrl+V partout sur l'écran d'import (CSC 5.1) : images, PDF et texte. Dans un champ, le texte se colle normalement. */
+document.addEventListener('paste', ev => {
+  const cd = ev.clipboardData; if (S.v !== 'addia' || !cd) return;
+  const f = [...cd.files], pdf = f.find(x => x.type === 'application/pdf');
+  const txt = cd.getData('text/plain'), inField = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+  const img = addShots(f);
+  if (pdf) readPdf(pdf);
+  if (img || pdf || (txt && !inField)) ev.preventDefault();
+  if (img) toast('Capture ajoutée.');
+  else if (!pdf && txt && !inField) { $('i_text').value = [$('i_text').value, txt].filter(Boolean).join('\n\n'); $('i_text').dispatchEvent(new Event('input')); S.iaText = $('i_text').value; toast('Texte collé en 2.'); }
+});
+$('pickmd').addEventListener('change', ev => { const files = [...ev.target.files]; ev.target.value = ''; if (files.length) importFiles(files); });
+
+Store.init();
+}
+</script>
+</body></html>

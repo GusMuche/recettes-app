@@ -1,0 +1,512 @@
+/**
+ * core.js — logique pure de MonCarnetDeRecette (sans DOM).
+ * Utilisée par index.html (navigateur) et par les tests (Node).
+ *
+ * Recette (objet) :
+ * { id, title, folder, aliases[], tags[], portions, view, photos[],
+ *   summary, ing[{q,u,n}], steps[], nutri, comments, created, updated }
+ * - ing.q : quantité (nombre) ou null si non chiffrée
+ * - ing.u : 'g' | 'ml' (unités SI stockées) | autre unité libre ('gousse') | ''
+ * - portions : nombre de portions de la recette d'origine (base des quantités)
+ * - view : nombre de portions choisi au curseur (sauvé)
+ */
+(function (root) {
+  'use strict';
+
+  /* ---------- Unités ---------- */
+
+  /** Unités reconnues à la saisie : alias -> [type, facteur vers g ou ml]. */
+  const UNITS = {
+    mg: ['g', 0.001], g: ['g', 1], gr: ['g', 1], gramme: ['g', 1], grammes: ['g', 1],
+    kg: ['g', 1000], kilo: ['g', 1000], kilos: ['g', 1000],
+    oz: ['g', 28.3495], once: ['g', 28.3495], onces: ['g', 28.3495],
+    lb: ['g', 453.592], lbs: ['g', 453.592], livre: ['g', 453.592], livres: ['g', 453.592],
+    ml: ['ml', 1], cl: ['ml', 10], dl: ['ml', 100], l: ['ml', 1000], litre: ['ml', 1000], litres: ['ml', 1000],
+    'fl oz': ['ml', 29.5735],
+    'c. à soupe': ['ml', 15], 'c. a soupe': ['ml', 15], 'cuillère à soupe': ['ml', 15], 'cuillères à soupe': ['ml', 15],
+    'c.à.s': ['ml', 15], càs: ['ml', 15], cs: ['ml', 15], tbsp: ['ml', 15],
+    'c. à café': ['ml', 5], 'c. a café': ['ml', 5], 'cuillère à café': ['ml', 5], 'cuillères à café': ['ml', 5],
+    'c.à.c': ['ml', 5], càc: ['ml', 5], cc: ['ml', 5], tsp: ['ml', 5],
+    tasse: ['ml', 240], tasses: ['ml', 240], cup: ['ml', 240], cups: ['ml', 240]
+  };
+  // Alias triés du plus long au plus court (« fl oz » avant « oz »).
+  const ALIASES = Object.keys(UNITS).sort((a, b) => b.length - a.length);
+
+  /** Unités de comptage libres (non converties, juste multipliées). */
+  const FREE_UNITS = ['gousse', 'gousses', 'tranche', 'tranches', 'pincée', 'pincées', 'sachet', 'sachets',
+    'boîte', 'boîtes', 'brin', 'brins', 'feuille', 'feuilles', 'botte', 'bottes', 'pièce', 'pièces',
+    'filet', 'noix', 'poignée', 'poignées', 'bouquet', 'zeste'];
+
+  const FRACT = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+
+  /** Lit un nombre : « 2 », « 2,5 », « 1/2 », « 1 1/2 », « ½ ». Renvoie [valeur, reste] ou null. */
+  function readNumber(s) {
+    let m = s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)/);           // 1 1/2
+    if (m) return [+m[1] + m[2] / m[3], s.slice(m[0].length)];
+    m = s.match(/^(\d+)\s*\/\s*(\d+)/);                       // 1/2
+    if (m) return [m[1] / m[2], s.slice(m[0].length)];
+    m = s.match(/^(\d+)?\s*([½¼¾⅓⅔])/);                       // 1½ ou ½
+    if (m) return [(+m[1] || 0) + FRACT[m[2]], s.slice(m[0].length)];
+    m = s.match(/^\d+(?:[.,]\d+)?/);                          // 2 ou 2,5
+    if (m) return [parseFloat(m[0].replace(',', '.')), s.slice(m[0].length)];
+    return null;
+  }
+
+  /**
+   * Lit une ligne d'ingrédient (« 200 g chocolat ») et la convertit en SI.
+   * @returns {{q:number|null,u:string,n:string}}
+   */
+  function parseIngredient(line) {
+    const s = String(line).trim().replace(/^[-*•]\s*/, '');
+    const num = readNumber(s);
+    if (!num) return { q: null, u: '', n: s };
+    let [q, rest] = num;
+    rest = rest.trim();
+    const low = rest.toLowerCase();
+    for (const a of ALIASES) {
+      if (low.startsWith(a) && (low.length === a.length || /[\s.']/.test(low[a.length]))) {
+        const [u, f] = UNITS[a];
+        return { q: q * f, u, n: cleanName(rest.slice(a.length)) };
+      }
+    }
+    const w = low.split(/\s+/)[0];
+    if (FREE_UNITS.includes(w)) return { q, u: w, n: cleanName(rest.slice(w.length)) };
+    return { q, u: '', n: cleanName(rest) };
+  }
+
+  /** Retire « de », « d' » au début du nom. */
+  function cleanName(s) {
+    return s.trim().replace(/^\.\s*/, '').replace(/^(de |d'|d’)/i, '').trim();
+  }
+
+  /** Formate un nombre en français, arrondi lisible. */
+  function fmtNum(x) {
+    let v;
+    if (x >= 100) v = Math.round(x / 5) * 5;
+    else if (x >= 10) v = Math.round(x);
+    else v = Math.round(x * 10) / 10;
+    return String(v).replace('.', ',');
+  }
+
+  /** Formate en fractions simples (¼ ½ ¾) pour tasses et cuillères. */
+  function fmtFrac(x) {
+    const q = Math.round(x * 4) / 4;
+    if (q === 0) return fmtNum(x);
+    const i = Math.floor(q), r = q - i;
+    const f = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }[r];
+    return (i ? String(i) : '') + f;
+  }
+
+  /**
+   * Affiche une quantité SI dans le système choisi.
+   * @param {number} q quantité en g ou ml
+   * @param {string} u 'g' | 'ml' | autre
+   * @param {'metric'|'us'|'cups'} sys
+   */
+  function displayQty(q, u, sys) {
+    if (q == null) return '';
+    if (u === 'g') {
+      if (sys === 'us') return q >= 453.592 ? fmtNum(q / 453.592) + ' lb' : fmtNum(q / 28.3495) + ' oz';
+      return q >= 1000 ? fmtNum(q / 1000) + ' kg' : fmtNum(q) + ' g';
+    }
+    if (u === 'ml') {
+      if (sys === 'us') return fmtNum(q / 29.5735) + ' fl oz';
+      if (sys === 'cups') {
+        if (q >= 60) return fmtFrac(q / 240) + ' tasse' + (q / 240 > 1.1 ? 's' : '');
+        if (q >= 15) return fmtFrac(q / 15) + ' c. à soupe';
+        return fmtFrac(q / 5) + ' c. à café';
+      }
+      return q >= 1000 ? fmtNum(q / 1000) + ' l' : fmtNum(q) + ' ml';
+    }
+    return fmtNum(q) + (u ? ' ' + u : '');
+  }
+
+  /** Quantité recalculée pour n portions. */
+  function scale(q, base, n) {
+    if (q == null) return null;
+    return base > 0 ? q * n / base : q;
+  }
+
+  /** Ligne d'ingrédient affichée, pour n portions et le système d'unités. */
+  function ingLine(i, base, n, sys) {
+    const q = displayQty(scale(i.q, base, n), i.u, sys);
+    return (q ? q + ' ' : '') + i.n;
+  }
+
+  /** Lignes d'ingrédients non recalculables (sans quantité). */
+  function unscalable(ing) {
+    return ing.filter(i => i.q == null && i.n);
+  }
+
+  /**
+   * Lignes dont l'unité n'est pas reconnue : quantité sans unité, suivie d'un mot puis « de »
+   * (ex. « 2 verres de lait »). Sinon la quantité serait comptée comme des pièces (CSC 5.3).
+   */
+  function unknownUnit(ing) {
+    return ing.filter(i => i.q != null && !i.u && /^\S+\s+(de\s|d'|d’)/i.test(i.n));
+  }
+
+  /** Ingrédients à vérifier avant d'enregistrer : sans quantité ou unité inconnue. */
+  function toCheck(ing) {
+    return ing.filter(i => (i.q == null && i.n) || unknownUnit([i]).length);
+  }
+
+  /* ---------- Markdown ---------- */
+
+  const SECTIONS = [
+    ['summary', 'Résumé'],
+    ['ing', 'Ingrédients'],
+    ['steps', 'Étapes'],
+    ['nutri', 'Valeurs nutritionnelles (par portion)'],
+    ['comments', 'Commentaires']
+  ];
+
+  const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+  const oneLine = s => String(s).replace(/\s*\n\s*/g, ' ').trim();
+
+  /** Recette vide. */
+  function emptyRecipe() {
+    return { id: '', title: '', folder: '', aliases: [], tags: [], portions: 4, view: 4, photos: [],
+      summary: '', ing: [], steps: [], nutri: '', nutriEst: false, comments: '', created: '', updated: '' };
+  }
+
+  /**
+   * Recette -> Markdown.
+   * opts.n : portions à écrire (export) ; opts.sys : unités ; opts.meta : en-tête complet (stockage)
+   * opts.folderName : nom lisible du dossier (export) ; opts.images : liens images
+   */
+  function toMarkdown(r, opts = {}) {
+    const n = opts.n || r.portions, sys = opts.sys || 'metric';
+    const head = opts.meta
+      ? { id: r.id, dossier: r.folder, raccourcis: r.aliases.join(', '), tags: r.tags.join(', '),
+          portions: r.portions, portions_vues: r.view, photos: r.photos.join(', '), nutri_estimee: r.nutriEst ? 'oui' : '',
+          cree: r.created, modifie: r.updated }
+      : { dossier: opts.folderName || '', tags: r.tags.join(', '), portions: n };
+    let md = '---\n' + Object.entries(head).map(([k, v]) => `${k}: ${oneLine(v ?? '')}`).join('\n') + '\n---\n\n';
+    md += `# ${oneLine(r.title || 'Sans titre')}\n\n`;
+    for (const img of opts.images || []) md += `![photo](${img})\n\n`;
+    if (r.summary) md += `## Résumé\n\n${r.summary.trim()}\n\n`;
+    if (r.ing.length) {
+      md += `## Ingrédients\n\n` + (opts.meta ? '' : `Pour ${n} portion${n > 1 ? 's' : ''}.\n\n`);
+      md += r.ing.map(i => '- ' + ingLine(i, r.portions, n, opts.meta ? 'metric' : sys)).join('\n') + '\n\n';
+    }
+    if (r.steps.length) md += `## Étapes\n\n` + r.steps.map((s, k) => `${k + 1}. ${oneLine(s)}`).join('\n') + '\n\n';
+    if (r.nutri) md += `## ${nutriTitle(r)}\n\n${r.nutri.trim()}\n\n`;
+    if (r.comments) md += `## Commentaires\n\n${r.comments.trim()}\n\n`;
+    return md.trimEnd() + '\n';
+  }
+
+  /**
+   * Markdown -> recette. Accepte le format de stockage et le format d'export.
+   * Les quantités sont relues et reconverties en SI.
+   */
+  function fromMarkdown(md) {
+    const r = emptyRecipe();
+    let text = String(md).replace(/\r\n/g, '\n');
+    const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    const h = {};
+    if (fm) {
+      fm[1].split('\n').forEach(l => { const m = l.match(/^([\w_]+):\s?(.*)$/); if (m) h[m[1]] = m[2].trim(); });
+      text = text.slice(fm[0].length);
+    }
+    r.id = h.id || '';
+    r.folder = h.dossier || '';
+    r.aliases = list(h.raccourcis);
+    r.tags = list(h.tags);
+    r.portions = clampPortions(+h.portions || 4);
+    r.view = clampPortions(+h.portions_vues || r.portions);
+    r.photos = list(h.photos);
+    r.created = h.cree || '';
+    r.updated = h.modifie || '';
+    r.nutriEst = h.nutri_estimee === 'oui';
+    let cur = null;
+    const buf = {};
+    for (const line of text.split('\n')) {
+      const t = line.match(/^#\s+(.*)$/);
+      if (t && !r.title) { r.title = t[1].trim(); continue; }
+      const s = line.match(/^##\s+(.*)$/);
+      if (s) {
+        const name = s[1].toLowerCase();
+        const sec = SECTIONS.find(([, label]) => name.startsWith(label.toLowerCase().split(' ')[0]));
+        cur = sec ? sec[0] : null;
+        if (cur) buf[cur] = [];
+        if (cur === 'nutri' && name.includes('estim')) r.nutriEst = true;
+        continue;
+      }
+      if (cur) buf[cur].push(line);
+    }
+    const body = k => (buf[k] || []).join('\n').trim();
+    r.summary = body('summary');
+    r.nutri = body('nutri');
+    r.comments = body('comments');
+    r.ing = (buf.ing || []).filter(l => /^\s*[-*•]\s+/.test(l)).map(parseIngredient);
+    r.steps = (buf.steps || []).map(l => l.match(/^\s*(?:\d+[.)]|[-*•])\s+(.*)$/)).filter(Boolean).map(m => m[1].trim());
+    return r;
+  }
+
+  /** Limite le nombre de portions à 1..20 (curseur du CSC). */
+  function clampPortions(n) {
+    return Math.min(20, Math.max(1, Math.round(n) || 1));
+  }
+
+  /** Texte brut (export TXT). */
+  function toText(r, opts = {}) {
+    const n = opts.n || r.portions, sys = opts.sys || 'metric';
+    const out = [r.title || 'Sans titre', '='.repeat((r.title || 'Sans titre').length), ''];
+    if (r.summary) out.push(r.summary.trim(), '');
+    if (r.ing.length) {
+      out.push(`INGRÉDIENTS (pour ${n} portion${n > 1 ? 's' : ''})`);
+      r.ing.forEach(i => out.push('- ' + ingLine(i, r.portions, n, sys)));
+      out.push('');
+    }
+    if (r.steps.length) { out.push('ÉTAPES'); r.steps.forEach((s, k) => out.push(`${k + 1}. ${s}`)); out.push(''); }
+    if (r.nutri) out.push(nutriTitle(r).toUpperCase(), r.nutri.trim(), '');
+    if (r.comments) out.push('COMMENTAIRES', r.comments.trim(), '');
+    return out.join('\n').trimEnd() + '\n';
+  }
+
+  /* ---------- Dossiers ---------- */
+
+  /** Chemin lisible d'un dossier : « Plat principal / Gratins ». */
+  function folderPath(folders, id) {
+    const names = [];
+    let f = folders.find(x => x.id === id), guard = 0;
+    while (f && guard++ < 50) { names.unshift(f.name); f = folders.find(x => x.id === f.parent); }
+    return names.join(' / ');
+  }
+
+  /** Ids du dossier et de tous ses sous-dossiers. */
+  function descendants(folders, id) {
+    const out = [id];
+    for (let k = 0; k < out.length; k++) folders.filter(f => f.parent === out[k]).forEach(f => out.push(f.id));
+    return out;
+  }
+
+  /** La recette est-elle visible dans le dossier (ou un sous-dossier), directement ou par raccourci ? */
+  function inFolder(r, folders, id) {
+    if (!id) return true;
+    const ids = descendants(folders, id);
+    return ids.includes(r.folder) || r.aliases.some(a => ids.includes(a));
+  }
+
+  /** Plan de suppression d'un dossier : sous-dossiers, recettes supprimées (dossier principal dedans), raccourcis à retirer. */
+  function folderDeletePlan(folders, recipes, id) {
+    const ids = descendants(folders, id);
+    const del = recipes.filter(r => ids.includes(r.folder)).map(r => r.id);
+    const unalias = recipes.filter(r => !del.includes(r.id) && r.aliases.some(a => ids.includes(a))).map(r => r.id);
+    return { ids, del, unalias };
+  }
+
+  /** La recette a-t-elle tous les tags choisis ? */
+  function hasTags(r, tags) { return tags.every(t => r.tags.includes(t)); }
+
+  /** Lien : ajoute https:// si absent ; '' si vide. */
+  function normUrl(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    return /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '');
+  }
+
+  /**
+   * Texte d'une étape en HTML : mesures et températures en <b class="q">, durées en <b class="dur">.
+   * Températures converties : °F pour sys 'us', °C sinon (arrondi à 5).
+   */
+  const STEP_RX = /(\d+(?:[.,]\d+)?(?:\s*(?:à|-)\s*\d+(?:[.,]\d+)?)?)\s*(°\s*[CF]\b|°|degrés?(?:\s*[CF]\b)?|h(?:eures?)?(?:\s*\d+(?:\s*min(?:utes?)?)?)?|min(?:utes?)?|secondes?|sec|kg|mg|g|grammes?|cl|ml|dl|l|litres?|c\.\s*à\s*(?:soupe|café)|cuill(?:ères?|\.)\s*à\s*(?:soupe|café)|cm|mm|pincées?|tasses?|oz|lb)(?![\p{L}\d])/giu;
+  function stepHtml(text, sys) {
+    const e = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let out = '', last = 0;
+    for (const m of String(text).matchAll(STEP_RX)) {
+      const [all, num, unit] = m, u = unit.toLowerCase();
+      out += e(text.slice(last, m.index)); last = m.index + all.length;
+      if (/^(°|degr)/.test(u)) {
+        const from = /f$/.test(u) ? 'F' : 'C', to = sys === 'us' ? 'F' : 'C';
+        const conv = x => { const v = parseFloat(x.replace(',', '.')); const r = from === to ? v : to === 'F' ? v * 9 / 5 + 32 : (v - 32) * 5 / 9; return from === to ? x : String(Math.round(r / 5) * 5); };
+        out += `<b class="q">${e(num.replace(/\d+(?:[.,]\d+)?/g, conv))} °${to}</b>`;
+      } else out += `<b class="${/^(h|min|sec)/.test(u) ? 'dur' : 'q'}">${e(all)}</b>`;
+    }
+    return out + e(String(text).slice(last));
+  }
+
+  /** Tous les tags, triés. */
+  function allTags(recipes) {
+    return [...new Set(recipes.flatMap(r => r.tags))].sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+
+  /** Tags fournis avec l'app (CSC 5.4, décision Gaël 2026-12-11). */
+  const DEFAULT_TAGS = ['four', 'air-fryer', 'rapide', 'sans cuisson'];
+
+  /**
+   * Réponse JSON de l'IA (import) -> brouillon de recette.
+   * ai : { title, summary, portions, ingredients[], steps[], nutrition, comments, tags[], folder }
+   * folders : liste des dossiers pour retrouver le dossier suggéré par son chemin.
+   * source : lien d'origine, ajouté aux commentaires.
+   */
+  function fromAi(ai, folders = [], source = '') {
+    const r = emptyRecipe(), str = v => (typeof v === 'string' ? v.trim() : '');
+    const arr = v => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+    ai = ai && typeof ai === 'object' ? ai : {};
+    r.title = str(ai.title);
+    r.summary = str(ai.summary);
+    // Portions absentes : 0, l'app les demande à la relecture (CSC 5.3).
+    r.portions = r.view = +ai.portions > 0 ? clampPortions(+ai.portions) : 0;
+    r.ing = arr(ai.ingredients).map(parseIngredient);
+    r.steps = arr(ai.steps).map(s => s.replace(/^\d+[.)]\s*/, ''));
+    r.nutri = str(ai.nutrition);
+    r.tags = [...new Set(arr(ai.tags).map(t => t.toLowerCase()))];
+    const want = str(ai.folder).toLowerCase();
+    const f = want && folders.find(x => folderPath(folders, x.id).toLowerCase() === want);
+    r.folder = f ? f.id : '';
+    const src = /^https?:\/\//.test(source) ? 'Source : ' + source : '';
+    r.comments = [str(ai.comments), src].filter(Boolean).join('\n\n');
+    return r;
+  }
+
+  /**
+   * Texte extrait d'un PDF -> texte allégé pour l'IA (CSC 5.1).
+   * Retire : lignes vides, liens, numéros de page, lignes répétées 3 fois ou plus (en-têtes, pieds de page, pubs).
+   * Une ligne répétée courte qui commence par un chiffre (quantité, ex. « 1 ») est gardée.
+   */
+  function cleanPdfText(text) {
+    const lines = String(text || '').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const count = new Map();
+    lines.forEach(l => count.set(l, (count.get(l) || 0) + 1));
+    const rep = l => count.get(l) >= 3 && !(/^\d/.test(l) && l.length < 30);
+    return lines.filter(l => !rep(l) && !/^https?:\/\//.test(l) && !/^\d+ ?\/ ?\d+$/.test(l)).join('\n');
+  }
+
+  /**
+   * Renomme un tag dans les recettes (to vide = suppression). Fusionne si le nouveau nom existe déjà.
+   * @returns {object[]} copies des recettes modifiées seulement
+   */
+  function renameTag(recipes, from, to) {
+    to = String(to || '').trim().toLowerCase();
+    return recipes.filter(r => r.tags.includes(from)).map(r => {
+      const tags = r.tags.flatMap(t => (t === from ? (to ? [to] : []) : [t]));
+      return Object.assign({}, r, { tags: [...new Set(tags)] });
+    });
+  }
+
+  /**
+   * Nom du fichier PDF : « Recette - <titre>.pdf » (décision Gaël 2026-12-14).
+   * Titre gardé tel quel (espaces, accents) ; seuls les caractères interdits dans un nom de fichier sont retirés.
+   */
+  function pdfName(title) {
+    const t = String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || 'Sans titre';
+    return 'Recette - ' + t + '.pdf';
+  }
+
+  /** Titre de la section nutrition ; « estimées » si calculées par l'IA (CSC 5.6). */
+  function nutriTitle(r) {
+    return r.nutriEst ? 'Valeurs nutritionnelles (estimées, par portion)' : 'Valeurs nutritionnelles (par portion)';
+  }
+
+  /** Copie de la recette sans les sections masquées dans les Réglages (export, CSC 5.8). */
+  function visibleCopy(r, hidden = {}) {
+    const c = Object.assign({}, r);
+    if (hidden.summary) c.summary = '';
+    if (hidden.ing) c.ing = [];
+    if (hidden.steps) c.steps = [];
+    if (hidden.nutri) c.nutri = '';
+    if (hidden.comments) c.comments = '';
+    return c;
+  }
+
+  /** Noms des sections masquées (avertissement avant export). */
+  function hiddenNames(hidden = {}) {
+    return SECTIONS.filter(([k]) => hidden[k]).map(([, l]) => l.split(' (')[0]);
+  }
+
+  /* ---------- Sauvegarde complète (CSC 6) ---------- */
+
+  const BACKUP_TAG = '<!-- sauvegarde Recettes v1 -->';
+  const SEP = '\n<!-- recette -->\n';
+
+  /**
+   * Collection entière -> un fichier Markdown.
+   * En tête : bloc JSON (dossiers, tags, couleurs, photos en data URL). Ensuite : une recette par bloc.
+   */
+  function makeBackup(meta, recipes, photos = {}) {
+    const head = { folders: meta.folders || [], tags: meta.tags || [], tagColors: meta.tagColors || {}, photos };
+    return [BACKUP_TAG + '\n\n```json\n' + JSON.stringify(head) + '\n```\n',
+      ...recipes.map(r => toMarkdown(r, { meta: true }))].join(SEP);
+  }
+
+  /** Fichier -> { meta, recipes, photos }, ou null si ce n'est pas une sauvegarde complète. */
+  function readBackup(text) {
+    text = String(text).replace(/\r\n/g, '\n');
+    if (!text.startsWith(BACKUP_TAG)) return null;
+    const parts = text.split(SEP);
+    const m = parts[0].match(/```json\n([\s\S]*?)\n```/);
+    const head = m ? JSON.parse(m[1]) : {};
+    const recipes = parts.slice(1).filter(p => p.trim()).map(p => { const r = fromMarkdown(p); r.id = r.id || uid(); return r; });
+    return { meta: { folders: head.folders || [], tags: head.tags || [], tagColors: head.tagColors || {} }, recipes, photos: head.photos || {} };
+  }
+
+  const sameTitle = (a, b) => a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
+
+  /** Recettes importées dont le titre existe déjà : [{ inc, old }]. */
+  function duplicates(existing, incoming) {
+    return incoming.map(inc => ({ inc, old: existing.find(o => inc.title && sameTitle(o, inc)) })).filter(d => d.old);
+  }
+
+  /**
+   * Fusion (CSC 6). choice[id importé] : 'both' | 'replace' | 'skip' (défaut 'skip').
+   * Dossiers ajoutés s'ils manquent (même id), tags réunis, couleurs existantes gardées.
+   * @returns { meta, save: recettes à écrire }
+   */
+  function mergeBackup(meta, existing, data, choice = {}) {
+    const m = JSON.parse(JSON.stringify(meta));
+    for (const f of data.meta.folders) if (!m.folders.some(x => x.id === f.id)) m.folders.push(f);
+    m.tags = [...new Set([...m.tags, ...data.meta.tags])];
+    m.tagColors = Object.assign({}, data.meta.tagColors, m.tagColors);
+    const ids = new Set(existing.map(r => r.id)), save = [];
+    for (const inc of data.recipes) {
+      const old = existing.find(o => inc.title && sameTitle(o, inc));
+      const c = old ? (choice[inc.id] || 'skip') : 'both';
+      if (c === 'skip') continue;
+      const r = Object.assign({}, inc);
+      if (c === 'replace') r.id = old.id;
+      else if (ids.has(r.id)) r.id = uid();
+      ids.add(r.id); save.push(r);
+    }
+    return { meta: m, save };
+  }
+
+  /** Corbeille : ids supprimés depuis plus de `days` jours (dates AAAA-MM-JJ). */
+  function trashExpired(trash, today, days = 30) {
+    const t = Date.parse(today);
+    return Object.keys(trash).filter(id => (t - Date.parse(trash[id].deleted)) / 864e5 > days);
+  }
+
+  /** Fichier de corbeille : date de suppression en 1re ligne, puis la recette. */
+  function trashFile(md, date) { return '<!-- supprimé : ' + date + ' -->\n' + md; }
+  function readTrashFile(txt) {
+    const m = /^<!-- supprimé : (\d{4}-\d\d-\d\d) -->\n/.exec(txt);
+    return m ? { deleted: m[1], md: txt.slice(m[0].length) } : { deleted: '1970-01-01', md: txt };
+  }
+
+  /** JSON dans une réponse d'IA (ignore ```json et le texte autour). */
+  function parseAiJson(txt) {
+    const s = String(txt).replace(/```(json)?/g, '');
+    const a = s.search(/[[{]/), b = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+    if (a < 0 || b < a) throw Object.assign(new Error('pas de JSON'), { code: 'invalid_json' });
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { throw Object.assign(e, { code: 'invalid_json' }); }
+  }
+
+  /** Base64 d'un texte UTF-8 (pour l'API GitHub), et l'inverse. */
+  function b64(str) { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+  function unb64(s) { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0))); }
+
+  /** Identifiant court unique. */
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  const api = { UNITS, parseIngredient, readNumber, displayQty, scale, ingLine, unscalable, unknownUnit, toCheck, fmtNum, fmtFrac,
+    SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
+    folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
+    folderDeletePlan, hasTags, normUrl, stepHtml, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
+    trashExpired, trashFile, readTrashFile, parseAiJson, b64, unb64 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Core = api;
+})(this);

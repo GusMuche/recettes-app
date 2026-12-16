@@ -547,7 +547,7 @@ function readManual() {
 /* ---------------- Fenêtres ---------------- */
 
 function modal(html) { $('modal').innerHTML = `<div class="modal" data-a="modalbg"><div role="dialog" aria-modal="true">${html}</div></div>`; const f = $('modal').querySelector('input,select,textarea,button'); f && f.focus(); }
-function closeM() { $('modal').innerHTML = ''; }
+function closeM() { $('modal').innerHTML = ''; wakeOff(); }
 const btns = (okA, okL = 'OK', extra = '') => `<div class="row" style="margin-top:14px"><button class="p" data-a="${okA}">${okL}</button>${extra}<button data-a="close">Annuler</button></div>`;
 
 /** Réglages hors Claude : dépôt GitHub et clé IA, gardés sur cet appareil seulement. */
@@ -781,7 +781,23 @@ function cook() {
   $('modal').innerHTML = `<div class="cook"><div class="row cookbar"><h1 style="margin-right:auto">${esc(r.title)}</h1><button class="p" data-a="cookclose">✕ Quitter</button></div>
   <p class="alias" style="max-width:900px;margin:0 auto">Faites défiler pour voir toutes les étapes.</p>${stepsList(r)}</div>`;
   try { const p = document.documentElement.requestFullscreen?.(); p && p.catch(() => {}); } catch (e) {}
+  wakeOn();
 }
+
+/* E2 : écran allumé tant que le plein écran des étapes est ouvert (décision Gaël 2026-12-16). Sans effet si l'appareil ne le gère pas. */
+let wake = null;
+const cooking = () => !!document.querySelector('#modal .cook');
+async function wakeOn() {
+  if (wake || !navigator.wakeLock) return;
+  try {
+    const w = await navigator.wakeLock.request('screen');
+    if (!cooking()) return w.release();
+    wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
+  } catch (e) {}
+}
+function wakeOff() { const w = wake; wake = null; w?.release().catch(() => {}); }
+// Le navigateur coupe le verrou quand on change d'appli : on le reprend au retour.
+addEventListener('visibilitychange', () => { if (!document.hidden && cooking()) wakeOn(); });
 
 /* ---------------- Navigation et actions ---------------- */
 

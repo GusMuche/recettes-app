@@ -307,6 +307,136 @@
     return /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '');
   }
 
+  /** Mots de cuisine et leur explication (CSC E15, docs/mots-de-cuisine.md). */
+  const TERMS = {
+    "Abaisser": "Étaler une pâte au rouleau pour la rendre fine.",
+    "Arroser": "Verser du jus de cuisson sur un aliment pendant qu'il cuit.",
+    "Assaisonner": "Ajouter sel, poivre, épices pour donner du goût.",
+    "Badigeonner": "Étaler un liquide (œuf, beurre) avec un pinceau.",
+    "Bain-marie": "Chauffer doucement un récipient posé dans une casserole d'eau chaude.",
+    "Barder": "Entourer une viande de fines tranches de lard.",
+    "Beurrer": "Étaler du beurre sur un moule ou un plat pour que rien ne colle.",
+    "Blanchir": "Plonger quelques minutes dans l'eau bouillante, puis refroidir. Pour les œufs et le sucre : fouetter jusqu'à ce que le mélange devienne clair.",
+    "Blondir": "Cuire doucement jusqu'à une couleur dorée claire.",
+    "Bouquet garni": "Petit bouquet d'herbes (thym, laurier, persil) ficelé, retiré après cuisson.",
+    "Braiser": "Cuire longtemps à couvert, avec peu de liquide.",
+    "Brider": "Ficeler une volaille pour qu'elle garde sa forme.",
+    "Brunoise": "Légumes coupés en tout petits dés.",
+    "Canneler": "Faire des rainures sur un légume ou un fruit.",
+    "Caraméliser": "Cuire le sucre jusqu'à ce qu'il devienne brun ; ou dorer un aliment grâce à son sucre.",
+    "Chapelure": "Pain sec réduit en miettes.",
+    "Chemiser": "Tapisser un moule (papier, beurre, biscuits).",
+    "Chinois": "Passoire fine en forme de cône.",
+    "Ciseler": "Couper en tout petits morceaux (herbes, oignon).",
+    "Clarifier": "Rendre clair : séparer le blanc du jaune d'œuf, ou retirer le petit-lait du beurre fondu.",
+    "Concasser": "Hacher grossièrement.",
+    "Confire": "Cuire lentement dans du sucre ou de la graisse pour conserver.",
+    "Coulis": "Sauce lisse de fruits ou de légumes mixés.",
+    "Crémer": "Ajouter de la crème.",
+    "Darne": "Tranche épaisse de gros poisson.",
+    "Débarrasser": "Retirer un aliment de son récipient de cuisson pour le mettre ailleurs.",
+    "Déglacer": "Verser un liquide dans la poêle chaude pour décoller les sucs.",
+    "Dégorger": "Faire sortir l'eau d'un légume avec du sel ; ou le sang d'une viande dans l'eau froide.",
+    "Dégraisser": "Retirer la graisse d'une sauce ou d'une viande.",
+    "Délayer": "Mélanger une poudre avec un liquide sans faire de grumeaux.",
+    "Dénoyauter": "Retirer le noyau.",
+    "Dorer": "Cuire jusqu'à une jolie couleur brune ; ou badigeonner d'œuf pour colorer au four.",
+    "Dresser": "Disposer joliment dans l'assiette.",
+    "Ébouillanter": "Plonger rapidement dans l'eau bouillante.",
+    "Écaler": "Retirer la coquille d'un œuf dur.",
+    "Écailler": "Retirer les écailles d'un poisson.",
+    "Écumer": "Retirer la mousse à la surface d'un liquide qui bout.",
+    "Effiler": "Retirer les fils d'un légume ; ou couper en fines lamelles (amandes).",
+    "Émincer": "Couper en tranches fines.",
+    "Émulsionner": "Fouetter pour mélanger deux liquides qui ne se mélangent pas (huile et vinaigre).",
+    "Enrober": "Recouvrir entièrement d'une couche (chocolat, sauce, pâte).",
+    "Épépiner": "Retirer les pépins.",
+    "Éplucher": "Retirer la peau.",
+    "Escaloper": "Couper en tranches fines et en biais.",
+    "Étuver": "Cuire à couvert, doucement, dans son propre jus.",
+    "Évider": "Creuser l'intérieur d'un fruit ou d'un légume.",
+    "Faire revenir": "Cuire à feu vif dans un peu de matière grasse pour colorer.",
+    "Fariner": "Couvrir d'une fine couche de farine.",
+    "Ficeler": "Attacher avec de la ficelle de cuisine.",
+    "Flamber": "Arroser d'alcool chaud et l'allumer.",
+    "Fleurer": "Saupoudrer le plan de travail de farine pour que la pâte ne colle pas.",
+    "Foncer": "Garnir le fond et les bords d'un moule avec une pâte.",
+    "Fontaine": "Farine en tas avec un creux au milieu pour y mettre les liquides.",
+    "Fouetter": "Battre vivement avec un fouet.",
+    "Frémir": "Chauffer un liquide juste avant l'ébullition (petites bulles).",
+    "Fumet": "Bouillon concentré, souvent de poisson.",
+    "Glacer": "Napper d'une couche brillante ; ou cuire des légumes avec beurre et sucre pour les rendre brillants.",
+    "Gratiner": "Passer au four pour dorer le dessus.",
+    "Hacher": "Couper en très petits morceaux.",
+    "Inciser": "Faire de petites entailles avec un couteau.",
+    "Infuser": "Laisser tremper dans un liquide chaud pour donner du goût.",
+    "Julienne": "Légumes coupés en fins bâtonnets.",
+    "Lier": "Épaissir une sauce (farine, fécule, jaune d'œuf).",
+    "Lustrer": "Rendre brillant (beurre, gelée).",
+    "Macérer": "Laisser tremper dans un liquide (alcool, sirop) pour parfumer.",
+    "Mariner": "Laisser reposer dans une marinade pour parfumer et attendrir.",
+    "Mijoter": "Cuire longtemps à feu doux.",
+    "Mirepoix": "Carotte, oignon et céleri coupés en dés.",
+    "Monter": "Fouetter pour rendre mousseux (blancs en neige, crème).",
+    "Mouiller": "Ajouter un liquide pendant la cuisson.",
+    "Napper": "Recouvrir d'une couche de sauce.",
+    "Paner": "Couvrir de farine, d'œuf puis de chapelure.",
+    "Parer": "Retirer les parties abîmées ou inutiles.",
+    "Paupiette": "Fine tranche de viande roulée autour d'une farce.",
+    "Pocher": "Cuire dans un liquide qui frémit.",
+    "Pommade (beurre)": "Beurre ramolli, mou comme une crème.",
+    "Puncher": "Imbiber un biscuit de sirop ou d'alcool.",
+    "Quadriller": "Marquer des croisillons (au gril ou au couteau).",
+    "Rafraîchir": "Passer sous l'eau froide pour arrêter la cuisson.",
+    "Réduire": "Faire bouillir pour évaporer et épaissir.",
+    "Relever": "Rendre plus épicé.",
+    "Réserver": "Mettre de côté pour plus tard.",
+    "Rissoler": "Faire dorer à feu vif.",
+    "Roux": "Mélange de beurre et farine cuits, pour épaissir une sauce.",
+    "Ruban": "Mélange œufs-sucre fouetté qui coule comme un ruban.",
+    "Saisir": "Cuire à feu très vif au début pour colorer.",
+    "Saupoudrer": "Parsemer d'une poudre (sucre, farine).",
+    "Sauter": "Cuire vite à feu vif en remuant.",
+    "Singer": "Saupoudrer de farine pour épaissir une sauce.",
+    "Suer": "Cuire doucement pour faire sortir l'eau, sans colorer.",
+    "Suprême": "Filet de volaille ; ou quartier d'agrume sans peau.",
+    "Tamiser": "Passer au tamis pour enlever les grumeaux.",
+    "Tamponner": "Passer du beurre sur une crème pour éviter une croûte.",
+    "Tourner": "Tailler un légume en forme régulière ; ou mélanger doucement.",
+    "Tremper": "Laisser dans un liquide.",
+    "Trousser": "Replier les pattes d'une volaille.",
+    "Vanner": "Remuer une sauce qui refroidit pour éviter une peau.",
+    "Velouté": "Soupe ou sauce lisse et onctueuse.",
+    "Zester": "Prélever la fine peau colorée d'un agrume.",
+    "Zeste": "Fine peau colorée d'un agrume."
+  };
+
+  /** Expression qui reconnaît un mot de cuisine, conjugué ou au pluriel. */
+  function termRx(term) {
+    let w = term.replace(/\s*\(.*\)/, '').toLowerCase();
+    let pre = '';
+    if (w.startsWith('faire ')) { pre = 'fai(?:re|s|tes|t)\\s+'; w = w.slice(6); }
+    let end;
+    if (/[^i]er$/.test(w) || w === 'lier') end = w.slice(0, -2).replace(/e(?=[^e]*$)/, '[eè]').replace(/c$/, '[cç]') + '(?:er|e|es|ent|ez|ons|é|ée|és|ées|ant)';
+    else if (/ire$/.test(w)) end = w.slice(0, -3) + 'i(?:re|s|t|sez|sent|sons|sant)';
+    else if (/ir$/.test(w)) end = w.slice(0, -2) + 'i(?:r|s|t|ssez|ssent|ssons|ssant|e|es)';
+    else end = w.replace(/\s+/g, '\\s+') + 's?';
+    return new RegExp('(?<![\\p{L}-])' + pre + end + '(?![\\p{L}-])', 'giu');
+  }
+  const TERM_RX = Object.keys(TERMS).map(t => [t, termRx(t)]);
+  /** Noms courants qui ressemblent à un verbe de la liste (ex. « beurre », « farine ») : ignorés. */
+  const NOT_TERM = /^(beurres?|farines?|glaces?|poches?|nappes?)$/i;
+
+  /** Repère les mots de cuisine dans un texte : liste triée de [début, fin, mot]. */
+  function findTerms(text) {
+    const all = [];
+    for (const [t, rx] of TERM_RX) for (const m of String(text).matchAll(rx)) if (!NOT_TERM.test(m[0])) all.push([m.index, m.index + m[0].length, t, m[0].toLowerCase() === t.toLowerCase() ? 0 : 1]);
+    all.sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[3] - b[3]);
+    const out = [];
+    for (const x of all) if (!out.length || x[0] >= out[out.length - 1][1]) out.push(x);
+    return out;
+  }
+
   /**
    * Texte d'une étape en HTML : mesures et températures en <b class="q">, durées en <b class="dur">.
    * Températures converties : °F pour sys 'us', °C sinon (arrondi à 5).
@@ -314,17 +444,18 @@
   const STEP_RX = /(\d+(?:[.,]\d+)?(?:\s*(?:à|-)\s*\d+(?:[.,]\d+)?)?)\s*(°\s*[CF]\b|°|degrés?(?:\s*[CF]\b)?|h(?:eures?)?(?:\s*\d+(?:\s*min(?:utes?)?)?)?|min(?:utes?)?|secondes?|sec|kg|mg|g|grammes?|cl|ml|dl|l|litres?|c\.\s*à\s*(?:soupe|café)|cuill(?:ères?|\.)\s*à\s*(?:soupe|café)|cm|mm|pincées?|tasses?|oz|lb)(?![\p{L}\d])/giu;
   function stepHtml(text, sys) {
     const e = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const t = s => { let o = '', p = 0; for (const [a, b, w] of findTerms(s)) { o += e(s.slice(p, a)) + `<button class="mot" data-a="mot" data-v="${e(w)}">${e(s.slice(a, b))}</button>`; p = b; } return o + e(s.slice(p)); };
     let out = '', last = 0;
     for (const m of String(text).matchAll(STEP_RX)) {
       const [all, num, unit] = m, u = unit.toLowerCase();
-      out += e(text.slice(last, m.index)); last = m.index + all.length;
+      out += t(text.slice(last, m.index)); last = m.index + all.length;
       if (/^(°|degr)/.test(u)) {
         const from = /f$/.test(u) ? 'F' : 'C', to = sys === 'us' ? 'F' : 'C';
         const conv = x => { const v = parseFloat(x.replace(',', '.')); const r = from === to ? v : to === 'F' ? v * 9 / 5 + 32 : (v - 32) * 5 / 9; return from === to ? x : String(Math.round(r / 5) * 5); };
         out += `<b class="q">${e(num.replace(/\d+(?:[.,]\d+)?/g, conv))} °${to}</b>`;
       } else out += `<b class="${/^(h|min|sec)/.test(u) ? 'dur' : 'q'}">${e(all)}</b>`;
     }
-    return out + e(String(text).slice(last));
+    return out + t(String(text).slice(last));
   }
 
   /** Tous les tags, triés. */
@@ -505,7 +636,7 @@
   const api = { UNITS, parseIngredient, readNumber, displayQty, scale, ingLine, unscalable, unknownUnit, toCheck, fmtNum, fmtFrac,
     SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
     folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
-    folderDeletePlan, hasTags, normUrl, stepHtml, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
+    folderDeletePlan, hasTags, normUrl, stepHtml, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
     trashExpired, trashFile, readTrashFile, parseAiJson, b64, unb64 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;

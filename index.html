@@ -900,7 +900,19 @@ const A = {
     el.closest('li').classList.toggle('done', d.includes(k));
     const rb = document.querySelector('[data-a=resetsteps]'); if (rb) rb.disabled = !d.length;
   },
-  paste: () => { $('i_text').focus(); toast('Appuie sur Ctrl+V (ou appui long › Coller).'); },
+  paste: async () => {
+    const tip = () => { $('i_text').focus(); toast('Appuie sur Ctrl+V (ou appui long › Coller).'); };
+    if (!navigator.clipboard?.read) return tip();
+    try {
+      const files = [], txt = [];
+      for (const it of await navigator.clipboard.read()) for (const t of it.types) {
+        const b = await it.getType(t);
+        if (t === 'text/plain') txt.push(await b.text());
+        else if (/^image\/|^application\/pdf$/.test(t)) files.push(new File([b], 'presse-papier', { type: t }));
+      }
+      if (!pasteContent(files, txt.join('\n\n'))) toast('Presse-papier vide.');
+    } catch (e) { tip(); }
+  },
   addpdf: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; $('pickpdf').click(); },
   clearshots: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; S.shots = []; draw(); },
   addtag: v => addTags(v),
@@ -1113,14 +1125,17 @@ $('pickshot').addEventListener('change', ev => { const f = [...ev.target.files];
 /** Ctrl+V partout sur l'écran d'import (CSC 5.1) : images, PDF et texte. Dans un champ, le texte se colle normalement. */
 document.addEventListener('paste', ev => {
   const cd = ev.clipboardData; if (S.v !== 'addia' || !cd) return;
-  const f = [...cd.files], pdf = f.find(x => x.type === 'application/pdf');
   const txt = cd.getData('text/plain'), inField = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
-  const img = addShots(f);
-  if (pdf) readPdf(pdf);
-  if (img || pdf || (txt && !inField)) ev.preventDefault();
-  if (img) toast('Capture ajoutée.');
-  else if (!pdf && txt && !inField) { $('i_text').value = [$('i_text').value, txt].filter(Boolean).join('\n\n'); $('i_text').dispatchEvent(new Event('input')); S.iaText = $('i_text').value; toast('Texte collé en 2.'); }
+  if (pasteContent([...cd.files], inField ? '' : txt)) ev.preventDefault();
 });
+/** Ajoute images, PDF et texte collés à l'écran d'import (E10). Renvoie vrai si quelque chose a été ajouté. */
+function pasteContent(f, txt) {
+  const pdf = f.find(x => x.type === 'application/pdf'), img = addShots(f);
+  if (pdf) readPdf(pdf);
+  if (img) toast('Capture ajoutée.');
+  else if (!pdf && txt) { $('i_text').value = [$('i_text').value, txt].filter(Boolean).join('\n\n'); $('i_text').dispatchEvent(new Event('input')); S.iaText = $('i_text').value; toast('Texte collé en 2.'); }
+  return !!(img || pdf || txt);
+}
 $('pickmd').addEventListener('change', ev => { const files = [...ev.target.files]; ev.target.value = ''; if (files.length) importFiles(files); });
 
 Store.init();

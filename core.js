@@ -458,13 +458,12 @@
     return out + t(String(text).slice(last));
   }
 
-  /** E11 : première durée d'une étape, en secondes (0 si aucune). « 10 à 15 min » : la plus petite. */
+  /** E11 : première durée d'une étape, en secondes (0 si aucune ou moins de 30 s). « 10 à 15 min » : la plus petite. */
   function stepTime(text) {
     for (const [, num, unit] of String(text).matchAll(STEP_RX)) {
       const u = unit.toLowerCase(), n = parseFloat(num.replace(',', '.'));
-      if (/^h/.test(u)) return Math.round(n * 3600 + (parseInt(u.replace(/^\D+/, '')) || 0) * 60);
-      if (/^min/.test(u)) return Math.round(n * 60);
-      if (/^sec/.test(u)) return Math.round(n);
+      const sec = /^h/.test(u) ? n * 3600 + (parseInt(u.replace(/^\D+/, '')) || 0) * 60 : /^min/.test(u) ? n * 60 : /^sec/.test(u) ? n : -1;
+      if (sec >= 0) return sec < 30 ? 0 : Math.round(sec);  // moins de 30 s : pas de minuteur (Gaël 2026-12-16)
     }
     return 0;
   }

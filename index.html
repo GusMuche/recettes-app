@@ -64,6 +64,8 @@ select.unit{border:0;background:none;color:var(--mut);font-size:14px;padding:2px
 .note{background:var(--b);padding:8px 16px;font-size:14px}
 .warn{background:var(--d);border-radius:10px;padding:10px 14px;margin:8px 0}
 b.q{color:var(--hl)}:root{--hl:#9a3412}.dark{--hl:#ffb38a}
+.mot{all:unset;color:var(--mot);font-weight:600;cursor:pointer}.mot:focus-visible{outline:2px solid var(--mot)}:root{--mot:#6d28d9}.dark{--mot:#c4b5fd}
+#bulle{position:fixed;z-index:50;max-width:320px;background:var(--pan);color:var(--ink);border:2px solid var(--mot);border-radius:10px;padding:10px 12px;font-size:16px;box-shadow:0 4px 14px #0003}
 .fbar{position:sticky;top:var(--hh,60px);z-index:4;background:var(--bg);padding:8px 0;margin-top:-8px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--btn);color:var(--btxt);padding:10px 18px;border-radius:12px;z-index:40;display:none;max-width:90vw}
 .md{white-space:pre-wrap}
@@ -1035,7 +1037,18 @@ const A = {
   bkreplaceok: () => applyBackup('replace')
 };
 
+/** Bulle d'explication d'un mot de cuisine (CSC E15). */
+A.mot = (v, el) => {
+  const b = document.createElement('div'), r = el.getBoundingClientRect();
+  b.id = 'bulle'; b.innerHTML = `<b>${esc(v)}</b> : ${esc(C.TERMS[v] || '')}`;
+  document.body.appendChild(b);
+  b.style.left = Math.max(8, Math.min(r.left, innerWidth - b.offsetWidth - 8)) + 'px';
+  b.style.top = (r.bottom + 6 + b.offsetHeight > innerHeight ? r.top - b.offsetHeight - 6 : r.bottom + 6) + 'px';
+};
+const closeBulle = () => $('bulle')?.remove();
+addEventListener('scroll', closeBulle, true);
 document.addEventListener('click', ev => {
+  if (!ev.target.closest('#bulle')) closeBulle();
   const el = ev.target.closest('[data-a]'); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (f) f(el.dataset.v, el, ev);
 });

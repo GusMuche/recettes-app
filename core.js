@@ -458,6 +458,28 @@
     return out + t(String(text).slice(last));
   }
 
+  /** E11 : première durée d'une étape, en secondes (0 si aucune ou moins de 30 s). « 10 à 15 min » : la plus petite. */
+  function stepTime(text) {
+    for (const [, num, unit] of String(text).matchAll(STEP_RX)) {
+      const u = unit.toLowerCase(), n = parseFloat(num.replace(',', '.'));
+      const sec = /^h/.test(u) ? n * 3600 + (parseInt(u.replace(/^\D+/, '')) || 0) * 60 : /^min/.test(u) ? n * 60 : /^sec/.test(u) ? n : -1;
+      if (sec >= 0) return sec < 30 ? 0 : Math.round(sec);  // moins de 30 s : pas de minuteur (Gaël 2026-12-16)
+    }
+    return 0;
+  }
+
+  /** Durée lisible : « 1 h 30 », « 10 min », « 45 s ». */
+  function timeLabel(sec) {
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : m ? `${m} min${s ? ' ' + s + ' s' : ''}` : `${s} s`;
+  }
+
+  /** Affichage du minuteur : « 9:58 », « 1:02:03 » ; dépassé : « +0:42 ». */
+  function clock(sec) {
+    const a = Math.abs(sec), h = Math.floor(a / 3600), m = Math.floor(a % 3600 / 60), s = String(a % 60).padStart(2, '0');
+    return (sec < 0 ? '+' : '') + (h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`);
+  }
+
   /** Tous les tags, triés. */
   function allTags(recipes) {
     return [...new Set(recipes.flatMap(r => r.tags))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -636,7 +658,7 @@
   const api = { UNITS, parseIngredient, readNumber, displayQty, scale, ingLine, unscalable, unknownUnit, toCheck, fmtNum, fmtFrac,
     SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
     folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
-    folderDeletePlan, hasTags, normUrl, stepHtml, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
+    folderDeletePlan, hasTags, normUrl, stepHtml, stepTime, timeLabel, clock, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
     trashExpired, trashFile, readTrashFile, parseAiJson, b64, unb64 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;

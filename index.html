@@ -69,9 +69,15 @@ b.q{color:var(--hl)}:root{--hl:#9a3412}.dark{--hl:#ffb38a}
 .fbar{position:sticky;top:var(--hh,60px);z-index:4;background:var(--bg);padding:8px 0;margin-top:-8px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--btn);color:var(--btxt);padding:10px 18px;border-radius:12px;z-index:40;display:none;max-width:90vw}
 .md{white-space:pre-wrap}
+/* E11 : minuteurs d'étape */
+.tbar{display:flex;gap:8px;flex-wrap:wrap;padding:6px 16px;background:var(--bg);border-bottom:1.5px solid var(--line);position:sticky;top:var(--hh,60px);z-index:5}.tbar:empty{display:none}
+.cook .tbar{position:static;padding:6px 0;border:0}
+.tm{display:inline-flex;align-items:center;gap:4px;background:var(--d);border-radius:20px;padding:2px 4px 2px 6px}.tm button{min-height:0;padding:2px 10px;border:0;background:none;font-variant-numeric:tabular-nums}
+.tm.over{background:#c0392b}.tm.over button{color:#fff;font-weight:700}.tm.over{animation:clig 1s steps(2) infinite}@keyframes clig{50%{opacity:.35}}
+.steps .tmr{display:block;margin-top:6px}.steps li.vu{outline:4px solid #c0392b}
 </style></head><body>
 <header><h2 data-a="home">Recettes</h2><button class="p" data-a="ia">🔗 Importer<span class="lg"> une recette</span></button><button class="p" data-a="manual">✎ Saisir<span class="lg"> une recette</span></button><button data-a="settings" aria-label="Réglages">⚙<span class="lg"> Réglages</span></button></header>
-<div id="note" class="note" hidden></div>
+<div id="note" class="note" hidden></div><div id="timers" class="tbar"></div>
 <main id="app"><p>Chargement de vos recettes…</p></main><div id="modal"></div><div id="toast"></div>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="pickshot" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
@@ -773,17 +779,55 @@ const DONE = {};
 /** Liste des étapes : clic sur le numéro ou sur ✓ pour griser l'étape. */
 function stepsList(r) {
   const d = DONE[r.id] || [];
-  return `<ol class="steps chk">${r.steps.map((s, k) => `<li class="${d.includes(k) ? 'done' : ''}"><button class="num" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">${k + 1}</button><span class="txt">${C.stepHtml(s, META.units)}</span><button class="ok s" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">✓</button></li>`).join('')}</ol>`;
+  return `<ol class="steps chk">${r.steps.map((s, k) => `<li class="${d.includes(k) ? 'done' : ''}"><button class="num" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">${k + 1}</button><span class="txt">${C.stepHtml(s, META.units)}${C.stepTime(s) ? `<button class="s tmr" data-a="timer" data-v="${k}">⏱ ${C.timeLabel(C.stepTime(s))}</button>` : ''}</span><button class="ok s" data-a="stepdone" data-v="${k}" aria-label="Étape ${k + 1} faite">✓</button></li>`).join('')}</ol>`;
+}
+
+/* ---------------- E11 : minuteurs d'étape (choix Gaël 2026-12-16) ---------------- */
+/** Minuteurs en cours ; perdus à la fermeture de l'app. Dépassé : rouge, clignote, compte en positif, bip jusqu'à l'arrêt. */
+const TIMERS = [];
+let audio = null;
+function beep() {
+  try {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.value = 880; g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .4);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .4);
+  } catch (e) {}
+}
+function startTimer(k) {
+  const r = R[S.r], sec = C.stepTime(r.steps[k]);
+  if (TIMERS.some(t => t.r === r.id && t.k === k)) return toast('Minuteur déjà lancé pour cette étape.');
+  // Le son doit être autorisé par un geste : on l'ouvre ici, au toucher du bouton.
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+  TIMERS.push({ id: Date.now(), r: r.id, k, title: r.title, end: Date.now() + sec * 1000 });
+  tick();
+}
+function tick() {
+  const now = Date.now(), here = S.v === 'fiche' || cooking();
+  const html = TIMERS.map(t => {
+    const left = Math.round((t.end - now) / 1000), name = here && t.r === S.r ? '' : esc(t.title) + ' · ';
+    if (left <= 0 && left % 2 === 0 && audio) beep();
+    return `<span class="tm${left <= 0 ? ' over' : ''}"><button data-a="timergo" data-v="${t.id}">⏱ ${name}Étape ${t.k + 1} · ${C.clock(left)}</button><button data-a="timerstop" data-v="${t.id}" aria-label="Arrêter le minuteur">✕</button></span>`;
+  }).join('');
+  document.querySelectorAll('.tbar').forEach(e => { if (e.innerHTML !== html) e.innerHTML = html; });
+}
+setInterval(tick, 1000);
+function gotoStep(t) {
+  if (!R[t.r]) return toast('Recette introuvable.');
+  if (S.r !== t.r || (S.v !== 'fiche' && !cooking())) { if (cooking()) A.cookclose(); flushSteps(); go('fiche', t.r); }
+  const li = document.querySelectorAll((cooking() ? '#modal' : '#app') + ' .steps li')[t.k];
+  if (!li) return;
+  li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  li.classList.add('vu'); setTimeout(() => li.classList.remove('vu'), 1500);
 }
 
 /* ---------------- Plein écran des étapes ---------------- */
 
 function cook() {
   const r = R[S.r];
-  $('modal').innerHTML = `<div class="cook"><div class="row cookbar"><h1 style="margin-right:auto">${esc(r.title)}</h1><button class="p" data-a="cookclose">✕ Quitter</button></div>
+  $('modal').innerHTML = `<div class="cook"><div class="row cookbar"><h1 style="margin-right:auto">${esc(r.title)}</h1><button class="p" data-a="cookclose">✕ Quitter</button><div class="tbar" style="width:100%"></div></div>
   <p class="alias" style="max-width:900px;margin:0 auto">Faites défiler pour voir toutes les étapes.</p>${stepsList(r)}</div>`;
   try { const p = document.documentElement.requestFullscreen?.(); p && p.catch(() => {}); } catch (e) {}
-  wakeOn();
+  wakeOn(); tick();
 }
 
 /* E2 : écran allumé tant que le plein écran des étapes est ouvert (décision Gaël 2026-12-16). Sans effet si l'appareil ne le gère pas. */
@@ -974,6 +1018,9 @@ const A = {
   },
   cook,
   resetsteps: () => { delete DONE[S.r]; const rb = document.querySelector('[data-a=resetsteps]'); if (rb) rb.disabled = true; document.querySelectorAll('.steps li.done').forEach(l => l.classList.remove('done')); },
+  timer: v => startTimer(+v),
+  timerstop: v => { const i = TIMERS.findIndex(t => t.id === +v); if (i >= 0) TIMERS.splice(i, 1); tick(); },
+  timergo: v => { const t = TIMERS.find(x => x.id === +v); if (t) gotoStep(t); },
   cookclose: () => { closeM(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); },
   export: exportM,
   doexport: doExport,

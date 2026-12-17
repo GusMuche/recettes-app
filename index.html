@@ -449,7 +449,7 @@ function fiche() {
   ${ed ? (S.tagEdit = r.tags.slice(), tagEditor()) : (r.tags.length ? `<div>${r.tags.map(t => tagHtml(t)).join('')}</div>` : '')}
   ${photos || ed ? `<div class="photos">${photos}</div>` : ''}${ed ? '<button data-a="addphoto">＋ Photo</button>' : ''}
   ${sec('summary', 'Résumé', !!r.summary, `<p class="md">${esc(r.summary)}</p>`)}
-  ${show('ing', r.ing.length) ? `<h3>Ingrédients</h3>${r.ing.length ? `<div class="row"><label>Personnes <input id="por" type="range" min="1" max="20" value="${S.n}" data-in="por"> <b id="porv">${S.n}</b></label>
+  ${show('ing', r.ing.length) ? `<h3>Ingrédients</h3>${r.ing.length ? `<div class="row"><label>Portions <input id="por" type="range" min="1" max="20" value="${S.n}" data-in="por"> <b id="porv">${S.n}</b></label>
     <select class="unit" title="Unités" data-ch="units">${SYS.map(([k, l]) => `<option value="${k}" ${k === sys ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     ${zone('ing', r.ing.length ? `<ul id="ingl">${ingList(r, S.n)}</ul>` : (ed ? '' : '<i class="alias">vide</i>'))}
     ${!ed && C.unscalable(r.ing).length ? '<p class="alias">Les lignes sans quantité ne sont pas recalculées.</p>' : ''}` : ''}
@@ -532,7 +532,7 @@ async function iaRead() {
     '- ingredients : une ligne par ingrédient au format « quantité unité ingrédient » (ex. « 200 g chocolat », « 2 c. à soupe huile », « 1 pincée sel »). Unités : g, kg, ml, cl, l, c. à soupe, c. à café, pincée, gousse, tranche, ou rien pour une pièce (« 3 œufs »).\n' +
     '- steps : une étape par élément, sans numéro ; uniquement des actions de cuisine ; écris à la 2e personne du singulier (ex. « Coupe les oignons. »).\n' +
     '- Ignore : introduction, anecdotes, conseils et astuces, note de l\'auteur, accord mets-vins, publicités, ustensiles, avis, menus du site. comments : "".\n' +
-    '- portions : nombre de personnes indiqué dans la recette ; 0 s\'il n\'est pas indiqué (n\'invente pas).\n' +
+    '- portions : nombre de portions indiqué dans la recette ; 0 s\'il n\'est pas indiqué (n\'invente pas).\n' +
     '- nutrition : valeurs par portion données par la recette (nutrition_estimee false) ; sinon, si portions > 0, estime-les à partir des ingrédients (nutrition_estimee true), une ligne courte ex. « 450 kcal · protéines 20 g · glucides 50 g · lipides 18 g · fibres 4 g » ; sinon "".\n' +
     '- tags : 1 à 4 tags courts en minuscules ; préfère ceux-ci s\'ils conviennent : ' + knownTags().join(', ') + '.\n' +
     '- folder : le dossier le plus adapté parmi cette liste, écrit exactement pareil, ou "" : ' + (folders.join(' | ') || '(aucun)') + '.\n' +
@@ -623,7 +623,7 @@ function exportM() {
   const r = R[S.r], hid = C.hiddenNames(META.hidden);
   modal(`<h3>Exporter</h3>
   <div class="fld"><label for="x_fmt">Format</label><select class="f" id="x_fmt"><option value="pdf">PDF</option><option value="md">Markdown</option><option value="txt">TXT</option></select></div>
-  <div class="fld"><label for="x_n">Personnes : <b id="x_nv">${S.n}</b></label><input type="range" id="x_n" min="1" max="20" value="${S.n}" data-in="xn"></div>
+  <div class="fld"><label for="x_n">Portions : <b id="x_nv">${S.n}</b></label><input type="range" id="x_n" min="1" max="20" value="${S.n}" data-in="xn"></div>
   ${r.photos.length ? `<div class="fld"><label for="x_img">Images</label><select class="f" id="x_img"><option value="1">Une seule</option><option value="all">Toutes</option></select></div>` : ''}
   <p class="alias">Les quantités sont calculées pour ce nombre. La recette enregistrée ne change pas.</p>
   ${hid.length ? `<p class="note">⚠ Sections masquées dans les Réglages, non exportées : ${esc(hid.join(', '))}.</p>` : ''}
@@ -1106,7 +1106,7 @@ const A = {
     readManual();
     const r = structuredClone(S.draft); r.id = C.uid(); delete r.ingText;
     if (!r.title && !r.ing.length && !r.steps.length) return toast('Ajoutez au moins un titre, un ingrédient ou une étape.');
-    if (!r.portions) return modal(`<h3>Nombre de portions</h3><p>La recette ne l'indique pas. Pour combien de personnes est-elle prévue ?</p>
+    if (!r.portions) return modal(`<h3>Nombre de portions</h3><p>La recette ne l'indique pas. Combien de portions donne-t-elle ?</p>
       <input type="number" id="askpor" min="1" max="20" value="4" style="width:90px" data-enter="setpor">${btns('setpor', 'Continuer')}`);
     checkIngredients(r, x => { Store.saveRecipe(x); closeM(); S.draft = null; go('fiche', x.id); toast('Recette enregistrée.'); autoNutri(x.id); });
   },

@@ -437,7 +437,7 @@ function fiche() {
   /** Zone éditable : en édition, cliquer ouvre l'éditeur de la zone k. */
   const zone = (k, html) => ed ? (S.field === k ? editor(k, r) : `<div class="edz" data-a="field" data-v="${k}">${html || '<i class="alias">vide — cliquer pour remplir</i>'}</div>`) : html;
   const show = (k, has) => ed || ((has || S.empty) && !META.hidden[k]);
-  const sec = (k, h, has, body) => show(k, has) ? `<h3>${h}</h3>${zone(k, has ? body : (ed ? '' : '<i class="alias">vide</i>'))}` : '';
+  const sec = (k, h, has, body, side = '') => show(k, has) ? `<h3>${h}</h3>${side}${zone(k, has ? body : (ed ? '' : '<i class="alias">vide</i>'))}` : '';
   const photos = r.photos.map(p => `<div><img src="${esc(Store.photoSrc(p))}" data-ph="${esc(p)}" alt="Photo de ${esc(r.title)}">${ed ? `<button class="s" data-a="rmphoto" data-v="${esc(p)}">✕</button>` : ''}</div>`).join('');
   const folderTxt = (r.folder ? 'Dossier : ' + esc(fname(r.folder)) : 'Sans dossier') + (r.aliases.length ? ' · raccourci dans ' + r.aliases.map(a => esc(fname(a))).join(', ') : '');
   return `<div class="row ${ed ? 'fbar' : ''}" style="margin-bottom:10px"><button data-a="home">✕ Fermer</button><span style="margin-left:auto"></span>
@@ -455,7 +455,7 @@ function fiche() {
     ${!ed && C.unscalable(r.ing).length ? '<p class="alias">Les lignes sans quantité ne sont pas recalculées.</p>' : ''}` : ''}
   ${show('steps', r.steps.length) ? `<div class="row" style="margin-top:22px"><h3 style="margin:0">Étapes</h3>${r.steps.length && !ed ? '<button data-a="cook">⛶ Plein écran</button><button data-a="resetsteps"' + ((DONE[r.id] || []).length ? '' : ' disabled') + '>↺ Réinitialiser</button>' : ''}</div>
     ${ed ? `<textarea id="fsteps" rows="${Math.max(4, r.steps.length + 2)}" placeholder="Une étape par ligne" data-in="fsteps">${esc(S.stepsDraft ?? r.steps.join('\n'))}</textarea>` : r.steps.length ? stepsList(r) : '<i class="alias">vide</i>'}` : ''}
-  ${sec('nutri', C.nutriTitle(r), !!r.nutri, `<p class="md">${esc(r.nutri)}</p>`)}${ed && S.field !== 'nutri' ? '<button class="s" data-a="estimate">🧮 Estimer</button>' : ''}${NUTRI_BUSY === r.id && !META.hidden.nutri ? '<p class="alias" id="autonutri"></p>' : ''}
+  ${sec('nutri', C.nutriTitle(r), !!r.nutri, `<p class="md">${esc(r.nutri)}</p>`, ed && S.field !== 'nutri' ? ' <button class="s" data-a="estimate">🧮 Estimer</button>' : '')}${NUTRI_BUSY === r.id && !META.hidden.nutri ? '<p class="alias" id="autonutri"></p>' : ''}
   ${sec('comments', 'Commentaires', !!r.comments, `<p class="md">${esc(r.comments)}</p>`)}
   <br>${ed ? '<button data-a="delrecipe" style="margin-top:22px">🗑 Supprimer la recette</button>' : `<button class="link" data-a="empty">${S.empty ? 'Masquer' : 'Afficher'} les sections vides</button>`}</div>`;
 }

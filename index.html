@@ -81,7 +81,7 @@ b.q{color:var(--hl)}:root{--hl:#9a3412}.dark{--hl:#ffb38a}
 <main id="app"><p>Chargement de vos recettes…</p></main><div id="modal"></div><div id="toast"></div>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="pickshot" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
-<input type="file" id="pickpdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="pickfile" accept="application/pdf,.pdf,.md,.markdown,.txt,text/markdown,text/plain" hidden>
 <input type="file" id="pickmd" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
 <script src="core.js"></script>
 <script>
@@ -492,11 +492,10 @@ function addia() {
   <div class="fld"><label for="i_url">1. Lien de la recette (Facebook, Marmiton, autre site)</label>
   <div class="row"><input type="text" id="i_url" inputmode="url" placeholder="https://…" style="flex:1 1 220px" value="${esc(S.iaUrl || '')}" data-in="url"><button id="openurl" data-a="openurl" ${S.iaUrl ? '' : 'disabled'}>Ouvrir dans navigateur</button></div>
   <p class="alias">${Store.sample?.url ? 'L\'IA essaie de lire la page du lien. Si elle n\'y arrive pas (ex. Facebook) : ouvrez-la' : 'L\'app ne peut pas ouvrir la page elle-même. Ouvrez-la'}, sélectionnez tout le texte (Ctrl+A) et copiez-le (Ctrl+C), ou faites une capture d'écran.</p></div>
-  <div class="fld"><label for="i_text">2. Collez ici le texte de la page, une capture ou un PDF (Ctrl+V, partout sur cet écran)</label><textarea id="i_text" rows="8" placeholder="Collez le texte (Ctrl+V). Une capture d'écran ou un PDF peuvent aussi être collés ici.">${esc(S.iaText || '')}</textarea></div>
-  <div class="fld"><div class="row"><button data-a="paste">📋 Coller</button><button data-a="addshot">📷 Ajouter une photo ou capture</button><button data-a="addpdf">📄 Ajouter un PDF</button><span class="alias">${S.shots.length ? S.shots.length + ' image(s) ajoutée(s)' : ''}</span>${S.shots.length ? '<button class="s" data-a="clearshots">Retirer les images</button>' : ''}</div></div>
+  <div class="fld"><label for="i_text">2. Collez ici le texte de la page, une capture, un PDF ou un fichier Markdown (Ctrl+V, partout sur cet écran)</label><textarea id="i_text" rows="8" placeholder="Collez le texte (Ctrl+V). Une capture d'écran ou un PDF peuvent aussi être collés ici.">${esc(S.iaText || '')}</textarea></div>
+  <div class="fld"><div class="row"><button data-a="paste">📋 Coller</button><button data-a="addshot">📷 Ajouter une photo ou capture</button><button data-a="addfile">📄 Ajouter un fichier (PDF, Markdown)</button><span class="alias">${S.shots.length ? S.shots.length + ' image(s) ajoutée(s)' : ''}</span>${S.shots.length ? '<button class="s" data-a="clearshots">Retirer les images</button>' : ''}</div></div>
   <div class="row"><button class="p" data-a="iaread" ${ok ? '' : 'disabled'}>Lire avec l'IA</button><span id="iastate" class="alias"></span></div>
-  <p class="alias">Vous relisez et corrigez ensuite avant d'enregistrer.</p>
-  <div class="fld" style="margin-top:22px"><label>Ou un fichier Markdown (recette ou sauvegarde)</label><button data-a="importmd">📝 Importer un fichier Markdown</button></div></div>`;
+  <p class="alias">Vous relisez et corrigez ensuite avant d'enregistrer.</p></div>`;
 }
 
 /** Envoie le texte et les images à l'IA ; ouvre le formulaire pré-rempli. */
@@ -586,7 +585,7 @@ function settingsM() {
   <div class="fld"><label>Sections à afficher</label>${sec}</div>
   <div class="fld"><label>Tags</label><span class="alias">Cliquez sur un tag pour le renommer ou le supprimer.</span><div>${knownTags().map(t => `<button class="tag" style="background:${esc(tagColor(t))};border:0;min-height:32px;cursor:pointer" data-a="tagmanage" data-v="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="alias">Aucun tag</span>'}</div></div>
   <div class="fld"><label>Données</label><div class="row"><button class="s" data-a="importmd">Importer</button><button class="s" data-a="exportall">Sauvegarde complète</button></div>
-  <p class="alias">Sauvegarde complète : recettes, dossiers, tags et photos dans un seul fichier. « Importer » accepte ce fichier ou des recettes Markdown.</p>
+  <p class="alias">Sauvegarde complète : recettes, dossiers, tags et photos dans un seul fichier. « Importer » accepte ce fichier ou des recettes Markdown de l'app. Un Markdown d'une autre app est envoyé à l'écran d'import, pour l'IA.</p>
   <p class="alias">${{ db: 'Vos recettes sont gardées dans votre espace Claude, privé.', gh: 'Vos recettes sont gardées dans votre dépôt GitHub privé ; chaque version est conservée.', local: 'Mode local : recettes gardées dans ce navigateur.' }[Store.mode]}</p></div>
   <div class="fld"><label>Corbeille</label><button class="s" data-a="trash">🗑 Corbeille (${Object.keys(T).length})</button><p class="alias">Recettes supprimées, gardées 30 jours.</p></div>
   ${window.claude ? '' : syncFields()}
@@ -765,9 +764,10 @@ async function importFiles(files) {
     if (data) return askBackup(data);
   }
   let n = 0, metaChanged = false;
-  const before = META.folders.length;
+  const before = META.folders.length, foreign = [];
   for (const file of files) {
     const text = await file.text();
+    if (!C.isAppMarkdown(text)) { foreign.push(text); continue; }
     for (const part of text.split(/\n<!-- recette -->\n/)) {
       if (!part.trim()) continue;
       const r = C.fromMarkdown(part);
@@ -778,7 +778,10 @@ async function importFiles(files) {
   }
   metaChanged = META.folders.length !== before;
   if (metaChanged) await Store.saveMeta();
-  toast(n ? `${n} recette${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune recette trouvée dans le fichier.');
+  // Markdown d'une autre app : traité comme un PDF (texte en 2, lu par l'IA, relu avant d'enregistrer).
+  if (!n && foreign.length === 1) { S.v = 'addia'; window.scrollTo(0, 0); return addText(foreign[0], 'Fichier d\'une autre app : texte mis en 2. Lisez-le avec l\'IA.'); }
+  const skip = foreign.length ? ` ${foreign.length} fichier${foreign.length > 1 ? 's' : ''} d'une autre app ignoré${foreign.length > 1 ? 's' : ''} : importez-les un par un.` : '';
+  toast((n ? `${n} recette${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune recette trouvée dans le fichier.') + skip);
   go('home');
 }
 
@@ -966,7 +969,7 @@ const A = {
       if (!pasteContent(files, txt.join('\n\n'))) toast('Presse-papier vide.');
     } catch (e) { tip(); }
   },
-  addpdf: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; $('pickpdf').click(); },
+  addfile: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; $('pickfile').click(); },
   clearshots: () => { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; S.shots = []; draw(); },
   addtag: v => addTags(v),
   addtagtxt: () => { addTags($('tagin').value); },
@@ -1176,7 +1179,19 @@ async function readPdf(file) {
     S.iaText = [S.iaText, t].filter(Boolean).join('\n\n'); draw(); toast('Texte du PDF ajouté en 2.');
   } catch (e) { console.warn(e); toast('PDF illisible ou lecteur PDF indisponible.'); }
 }
-$('pickpdf').addEventListener('change', ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) readPdf(f); });
+$('pickfile').addEventListener('change', ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) readFile(f); });
+/** Fichier de l'import : PDF lu ; Markdown de l'app importé tel quel ; autre Markdown ou texte mis en 2 pour l'IA, comme un PDF. */
+async function readFile(f) {
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) return readPdf(f);
+  const t = await f.text();
+  if (C.isAppMarkdown(t)) return importFiles([f]);
+  addText(t, 'Texte du fichier ajouté en 2. Lisez-le avec l\'IA.');
+}
+/** Ajoute du texte dans la zone 2 de l'import. */
+function addText(t, msg) {
+  if ($('i_text')) { S.iaUrl = $('i_url').value; S.iaText = $('i_text').value; }
+  S.iaText = [S.iaText, t.trim()].filter(Boolean).join('\n\n'); draw(); toast(msg);
+}
 $('pickshot').addEventListener('change', ev => { const f = [...ev.target.files]; ev.target.value = ''; addShots(f); });
 /** Ctrl+V partout sur l'écran d'import (CSC 5.1) : images, PDF et texte. Dans un champ, le texte se colle normalement. */
 document.addEventListener('paste', ev => {

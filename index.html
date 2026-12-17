@@ -445,7 +445,7 @@ function fiche() {
   <button class="${ed ? 'p' : ''}" data-a="toggleedit">${ed ? '✔ Terminer' : '✎ Éditer'}</button></div>
   <div class="sheet">
   ${zone('title', `<h1>${esc(r.title || 'Sans titre')}</h1>`)}
-  ${zone('folder', `<div class="alias">📁 ${folderTxt}${ed ? ' — <b>cliquer pour déplacer ou ajouter un raccourci</b>' : ''}</div>`)}
+  ${zone('folder', `<div class="alias">${folderTxt}${ed ? ' — <b>cliquer pour déplacer ou ajouter un raccourci</b>' : ''}</div>`)}
   ${ed ? (S.tagEdit = r.tags.slice(), tagEditor()) : (r.tags.length ? `<div>${r.tags.map(t => tagHtml(t)).join('')}</div>` : '')}
   ${photos || ed ? `<div class="photos">${photos}</div>` : ''}${ed ? '<button data-a="addphoto">＋ Photo</button>' : ''}
   ${sec('summary', 'Résumé', !!r.summary, `<p class="md">${esc(r.summary)}</p>`)}

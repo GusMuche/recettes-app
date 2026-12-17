@@ -646,6 +646,26 @@
     try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { throw Object.assign(e, { code: 'invalid_json' }); }
   }
 
+  /** Message clair pour une erreur de l'API Gemini (status HTTP + corps JSON de Google). */
+  function geminiError(status, body) {
+    const e = (body && body.error) || {}, msg = String(e.message || ''),
+      reason = ((e.details || []).find(d => d.reason) || {}).reason || '';
+    const why = [
+      [/denied access/i, 'Google a bloqué le projet de cette clé. Créez une clé dans un nouveau projet sur aistudio.google.com/apikey.'],
+      [/leaked/i, 'Clé signalée comme publiée : créez-en une nouvelle sur aistudio.google.com/apikey.'],
+      [/REFERRER|IP_ADDRESS|ANDROID|IOS/, 'Clé limitée à d\'autres sites ou appareils : retirez la restriction de la clé, ou ajoutez ce site.'],
+      [/API_KEY_SERVICE_BLOCKED/, 'Clé limitée à d\'autres services : autorisez « Generative Language API » pour cette clé.'],
+      [/SERVICE_DISABLED|has not been used|is disabled/i, 'API Gemini non activée : activez « Generative Language API » dans le projet de la clé.'],
+      [/API_KEY_INVALID|API key not valid/i, 'Clé IA invalide : recopiez-la depuis aistudio.google.com/apikey.'],
+      [/location is not supported/i, 'Gemini n\'est pas disponible dans votre pays.']
+    ].find(([re]) => re.test(reason + ' ' + msg));
+    if (why) return why[1];
+    if (status === 503 || status === 500) return 'Gemini est surchargé (problème chez Google, pas votre clé) : réessayez dans quelques minutes.';
+    if (status === 429) return 'Trop de demandes : réessayez plus tard.';
+    if (status === 404) return 'Modèle Gemini introuvable.';
+    return 'Gemini a refusé la demande (' + status + ')' + (msg ? ' : ' + msg : '.');
+  }
+
   /** Base64 d'un texte UTF-8 (pour l'API GitHub), et l'inverse. */
   function b64(str) { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
   function unb64(s) { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0))); }
@@ -659,7 +679,7 @@
     SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
     folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
     folderDeletePlan, hasTags, normUrl, stepHtml, stepTime, timeLabel, clock, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
-    trashExpired, trashFile, readTrashFile, parseAiJson, b64, unb64 };
+    trashExpired, trashFile, readTrashFile, parseAiJson, geminiError, b64, unb64 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;
 })(this);

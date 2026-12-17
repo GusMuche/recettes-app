@@ -348,9 +348,18 @@ const Gemini = {
     for (const f of opts.images || []) parts.push({ inline_data: { mime_type: 'image/jpeg', data: (await toDataUrl(await shrink(f))).split(',')[1] } });
     const body = { contents: [{ parts }] };
     if (opts.url) body.tools = [{ url_context: {} }];
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (model || 'gemini-flash-latest') + ':generateContent',
-      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
-    if (!r.ok) throw Object.assign(new Error('IA ' + r.status), { code: r.status === 429 ? 'rate_limited' : [400, 401, 403].includes(r.status) ? 'bad_key' : r.status });
+    let r;
+    // 503 = Google surchargé : 2 nouveaux essais avec le modèle léger
+    for (const [m, wait] of [[model || 'gemini-flash-latest', 2000], ['gemini-flash-lite-latest', 5000], ['gemini-flash-lite-latest', 0]]) {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+      if (![500, 503].includes(r.status) || !wait) break;
+      await new Promise(res => setTimeout(res, wait));
+    }
+    if (!r.ok) {
+      const msg = C.geminiError(r.status, await r.json().catch(() => null));
+      throw Object.assign(new Error(msg), { code: r.status === 429 ? 'rate_limited' : r.status, msg });
+    }
     const j = await r.json();
     return C.parseAiJson((j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''));
   }
@@ -519,7 +528,7 @@ async function iaRead() {
   } catch (e) {
     console.warn(e);
     const m = { not_granted: 'IA non autorisée.', rate_limited: 'Trop de demandes : réessayez plus tard.', images_unavailable: 'Les images ne peuvent pas être envoyées ici.', image_rejected: 'Image refusée (format ou taille).', invalid_json: 'Réponse illisible : réessayez.', bad_key: 'Clé IA refusée : vérifiez-la dans les Réglages.' }[e.code];
-    if ($('iastate')) { $('iastate').textContent = m || 'Lecture impossible (' + (e.code || e.message) + ').'; btn.disabled = false; }
+    if ($('iastate')) { $('iastate').textContent = e.msg || m || 'Lecture impossible (' + (e.code || e.message) + ').'; btn.disabled = false; }
   }
 }
 
@@ -702,7 +711,7 @@ async function estimateNutri() {
     const t = ai && typeof ai.nutrition === 'string' ? ai.nutrition.trim() : '';
     if (!t) throw Object.assign(new Error('vide'), { code: 'invalid_json' });
     r.nutri = t; r.nutriEst = true; await Store.saveRecipe(r); closeM(); draw(); toast('Valeurs estimées.');
-  } catch (e) { console.warn(e); if ($('eststate')) { $('eststate').textContent = 'Estimation impossible (' + (e.code || e.message) + ').'; b.disabled = false; } }
+  } catch (e) { console.warn(e); if ($('eststate')) { $('eststate').textContent = e.msg || 'Estimation impossible (' + (e.code || e.message) + ').'; b.disabled = false; } }
 }
 
 /* ---------------- Import Markdown ---------------- */

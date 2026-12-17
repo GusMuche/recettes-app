@@ -490,7 +490,7 @@
 
   /**
    * Réponse JSON de l'IA (import) -> brouillon de recette.
-   * ai : { title, summary, portions, ingredients[], steps[], nutrition, comments, tags[], folder }
+   * ai : { title, summary, portions, ingredients[], steps[], nutrition, nutrition_estimee, comments, tags[], folder }
    * folders : liste des dossiers pour retrouver le dossier suggéré par son chemin.
    * source : lien d'origine, ajouté aux commentaires.
    */
@@ -505,6 +505,7 @@
     r.ing = arr(ai.ingredients).map(parseIngredient);
     r.steps = arr(ai.steps).map(s => s.replace(/^\d+[.)]\s*/, ''));
     r.nutri = str(ai.nutrition);
+    r.nutriEst = !!r.nutri && ai.nutrition_estimee === true;  // E21
     r.tags = [...new Set(arr(ai.tags).map(t => t.toLowerCase()))];
     const want = str(ai.folder).toLowerCase();
     const f = want && folders.find(x => folderPath(folders, x.id).toLowerCase() === want);

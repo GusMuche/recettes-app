@@ -958,24 +958,30 @@ function go(v, id) {
 }
 
 /** Applique l'éditeur de zone ouvert. */
-function commitField() {
+/** Enregistre la zone ouverte, puis continue : plus besoin de cliquer OK (décision Gaël 2026-12-17). */
+function commitOpen(then) {
+  const t = S.v === 'fiche' && S.edit && $('tagin'); if (t && t.value.trim()) { addTags(t.value); t.value = ''; }
+  return S.field ? commitField(then) : then();
+}
+function commitField(then = draw) {
   const r = structuredClone(R[S.r]), k = S.field, v = $('fe') ? $('fe').value : '';
   if (k === 'title') r.title = v.trim();
   else if (k === 'folder') [r.folder, r.aliases] = readFolder();
   else if (k === 'steps') r.steps = v.split('\n').map(x => x.trim()).filter(Boolean);
   else if (k === 'ing') {
+    if (v === r.ing.map(i => C.ingLine(i, r.portions, r.portions, 'metric')).join('\n') && +$('fe2').value === r.portions) { S.field = null; return then(); }
     r.portions = C.clampPortions(+$('fe2').value);
     r.ing = v.split('\n').map(x => x.trim()).filter(Boolean).map(C.parseIngredient);
-    return checkIngredients(r, x => { S.field = null; S.n = x.view; Store.saveRecipe(x); closeM(); draw(); });
+    return checkIngredients(r, x => { S.field = null; S.n = x.view; Store.saveRecipe(x); closeM(); then(); });
   } else {
     if (k === 'nutri' && v.trim() !== r.nutri) r.nutriEst = false;  // texte modifié à la main : plus « estimées »
     r[k] = v.trim();
   }
-  S.field = null; Store.saveRecipe(r); draw();
+  S.field = null; Store.saveRecipe(r); then();
 }
 
 const A = {
-  home: () => { flushSteps(); S.edit = false; go('home'); },
+  home: () => commitOpen(() => { flushSteps(); S.edit = false; go('home'); }),
   settings: settingsM,
   savesync: () => {
     const repo = $('g_repo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''), token = $('g_tok').value.trim(), key = $('g_ai').value.trim();
@@ -1067,9 +1073,9 @@ const A = {
   },
   tagcolor: () => modal(`<h3>Couleur du tag « ${esc(S.tgs[0])} »</h3><div>${PAL.map(c => `<button class="sw" aria-label="Couleur ${c}" style="background:${c};${tagColor(S.tgs[0]) === c ? 'border-color:var(--btn);border-width:3px' : ''}" data-a="setcolor" data-v="${c}"></button>`).join('')}</div>`),
   setcolor: v => { META.tagColors[S.tgs[0]] = v; Store.saveMeta(); closeM(); draw(); },
-  toggleedit: () => { flushSteps(); S.edit = !S.edit; S.field = null; draw(); },
-  field: v => { S.field = v; S.tagEdit = null; draw(); const e = $('fe'); e && e.focus(); },
-  fieldok: commitField,
+  toggleedit: () => S.edit ? commitOpen(() => { flushSteps(); S.edit = false; S.field = null; draw(); }) : (S.edit = true, draw()),
+  field: v => commitOpen(() => { S.field = v; S.tagEdit = null; draw(); const e = $('fe'); e && e.focus(); }),
+  fieldok: () => commitField(),
   fieldcancel: () => { S.field = null; S.tagEdit = null; draw(); },
   empty: () => { S.empty = !S.empty; draw(); },
   /** Efface toutes les données (Réglages, glisser-valider ; décision Gaël 2026-12-16). */

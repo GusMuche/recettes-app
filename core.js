@@ -678,6 +678,13 @@
     return 'Gemini a refusé la demande (' + status + ')' + (msg ? ' : ' + msg : '.');
   }
 
+  /** Texte collé allégé pour l'IA : espaces réduits, lignes vides et doublons retirés, coupé à max caractères. */
+  function aiText(txt, max = 30000) {
+    const seen = new Set();
+    return String(txt || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim())
+      .filter(l => l && !seen.has(l) && seen.add(l)).join('\n').slice(0, max);
+  }
+
   /** Base64 d'un texte UTF-8 (pour l'API GitHub), et l'inverse. */
   function b64(str) { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
   function unb64(s) { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0))); }
@@ -691,7 +698,7 @@
     SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
     folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
     folderDeletePlan, hasTags, normUrl, stepHtml, stepTime, timeLabel, clock, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, isAppMarkdown, duplicates, mergeBackup,
-    trashExpired, trashFile, readTrashFile, parseAiJson, geminiError, b64, unb64 };
+    trashExpired, trashFile, readTrashFile, parseAiJson, geminiError, aiText, b64, unb64 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;
 })(this);

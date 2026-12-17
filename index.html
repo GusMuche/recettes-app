@@ -358,7 +358,7 @@ const Gemini = {
       if (![500, 503].includes(r.status) || !pause) break;
       wait?.say('Gemini surchargé : nouvel essai avec le modèle léger…');
       await new Promise(res => setTimeout(res, pause));
-      wait?.say('L\'IA lit la recette avec le modèle léger…');
+      wait?.say(wait.base.replace(/….*$/, '') + ' avec le modèle léger…');  // ex. « L'IA lit la recette avec le modèle léger… »
     }
     if (!r.ok) {
       const msg = C.geminiError(r.status, await r.json().catch(() => null));
@@ -369,13 +369,13 @@ const Gemini = {
   }
 };
 
-/** Attente IA : tourbillon + texte + secondes écoulées dans l'élément id. wait.say(t) change le texte ; wait.stop() arrête. */
+/** Attente IA : tourbillon + texte + secondes écoulées dans l'élément id. wait.say(t) change le texte ; wait.stop() arrête ; wait.base : texte de départ. */
 let wait = null;
 function busy(id, text) {
   let msg = text, tm = 0; const t0 = Date.now();
   const draw = () => { const el = $(id); if (!el) return clearInterval(tm); el.innerHTML = '<span class="busy"><span class="spin"></span>' + esc(msg) + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)</span>'; };
   tm = setInterval(draw, 1000); draw();
-  return wait = { say(t) { msg = t; draw(); }, stop() { clearInterval(tm); if (wait === this) wait = null; } };
+  return wait = { base: text, say(t) { msg = t; draw(); }, stop() { clearInterval(tm); if (wait === this) wait = null; } };
 }
 
 /** Réduit une image (1600 px max, JPEG). */
@@ -446,7 +446,7 @@ function fiche() {
     ${!ed && C.unscalable(r.ing).length ? '<p class="alias">Les lignes sans quantité ne sont pas recalculées.</p>' : ''}` : ''}
   ${show('steps', r.steps.length) ? `<div class="row" style="margin-top:22px"><h3 style="margin:0">Étapes</h3>${r.steps.length && !ed ? '<button data-a="cook">⛶ Plein écran</button><button data-a="resetsteps"' + ((DONE[r.id] || []).length ? '' : ' disabled') + '>↺ Réinitialiser</button>' : ''}</div>
     ${ed ? `<textarea id="fsteps" rows="${Math.max(4, r.steps.length + 2)}" placeholder="Une étape par ligne" data-in="fsteps">${esc(S.stepsDraft ?? r.steps.join('\n'))}</textarea>` : r.steps.length ? stepsList(r) : '<i class="alias">vide</i>'}` : ''}
-  ${sec('nutri', C.nutriTitle(r), !!r.nutri, `<p class="md">${esc(r.nutri)}</p>`)}${ed && S.field !== 'nutri' ? '<button class="s" data-a="estimate">🧮 Estimer</button>' : ''}
+  ${sec('nutri', C.nutriTitle(r), !!r.nutri, `<p class="md">${esc(r.nutri)}</p>`)}${ed && S.field !== 'nutri' ? '<button class="s" data-a="estimate">🧮 Estimer</button>' : ''}${NUTRI_BUSY === r.id && !META.hidden.nutri ? '<p class="alias" id="autonutri"></p>' : ''}
   ${sec('comments', 'Commentaires', !!r.comments, `<p class="md">${esc(r.comments)}</p>`)}
   <br>${ed ? '<button data-a="delrecipe" style="margin-top:22px">🗑 Supprimer la recette</button>' : `<button class="link" data-a="empty">${S.empty ? 'Masquer' : 'Afficher'} les sections vides</button>`}</div>`;
 }
@@ -519,14 +519,15 @@ async function iaRead() {
   const btn = document.querySelector('[data-a=iaread]'); btn.disabled = true; const w = busy('iastate', 'L\'IA lit la recette… (jusqu\'à une minute)');
   const folders = META.folders.map(f => fname(f.id));
   const prompt = 'Extrais UNE recette de cuisine du contenu ci-dessous (texte copié d\'une page web, d\'une publication Facebook, d\'un PDF, ou images).\n' +
-    'Règles : n\'invente rien ; laisse vide ce qui manque. Réponds en français.\n' +
+    'Règles : n\'invente rien (sauf nutrition) ; laisse vide ce qui manque. Réponds en français.\n' +
     '- ingredients : une ligne par ingrédient au format « quantité unité ingrédient » (ex. « 200 g chocolat », « 2 c. à soupe huile », « 1 pincée sel »). Unités : g, kg, ml, cl, l, c. à soupe, c. à café, pincée, gousse, tranche, ou rien pour une pièce (« 3 œufs »).\n' +
     '- steps : une étape par élément, sans numéro ; uniquement des actions de cuisine ; écris à la 2e personne du singulier (ex. « Coupe les oignons. »).\n' +
     '- Ignore : introduction, anecdotes, conseils et astuces, note de l\'auteur, accord mets-vins, publicités, ustensiles, avis, menus du site. comments : "".\n' +
     '- portions : nombre de personnes indiqué dans la recette ; 0 s\'il n\'est pas indiqué (n\'invente pas).\n' +
+    '- nutrition : valeurs par portion données par la recette (nutrition_estimee false) ; sinon, si portions > 0, estime-les à partir des ingrédients (nutrition_estimee true), une ligne courte ex. « 450 kcal · protéines 20 g · glucides 50 g · lipides 18 g · fibres 4 g » ; sinon "".\n' +
     '- tags : 1 à 4 tags courts en minuscules ; préfère ceux-ci s\'ils conviennent : ' + knownTags().join(', ') + '.\n' +
     '- folder : le dossier le plus adapté parmi cette liste, écrit exactement pareil, ou "" : ' + (folders.join(' | ') || '(aucun)') + '.\n' +
-    'Réponds uniquement en JSON : {"title":"","summary":"","portions":4,"ingredients":[],"steps":[],"nutrition":"","comments":"","tags":[],"folder":""}\n\n' +
+    'Réponds uniquement en JSON : {"title":"","summary":"","portions":4,"ingredients":[],"steps":[],"nutrition":"","nutrition_estimee":false,"comments":"","tags":[],"folder":""}\n\n' +
     (byUrl ? 'Lis aussi la page de ce lien (si elle est inaccessible, utilise seulement le contenu ci-dessous).\n' : '') +
     (S.iaUrl ? 'Lien d\'origine : ' + S.iaUrl + '\n' : '') + 'Contenu :\n' + S.iaText.slice(0, 60000);
   try {
@@ -556,7 +557,7 @@ function addman() {
   ${f('Nombre de portions', `<input type="number" id="m_portions" min="1" max="20" value="${d.portions || ''}" style="width:90px${d.portions ? '' : ';outline:3px solid var(--btn)'}">${d.portions ? '' : ' <span class="alias">Non trouvé dans la recette : indiquez-le.</span>'}`)}
   ${f('Ingrédients', `<textarea id="m_ing" rows="5" placeholder="Un par ligne, ex. : 200 g chocolat">${esc(d.ingText || '')}</textarea>`)}
   ${f('Étapes', `<textarea id="m_steps" rows="5" placeholder="Une étape par ligne">${esc(d.steps.join('\n'))}</textarea>`)}
-  ${f('Valeurs nutritionnelles (par portion)', `<input type="text" id="m_nutri" value="${esc(d.nutri)}" placeholder="kcal, lipides, glucides…">`)}
+  ${f(C.nutriTitle(d), `<input type="text" id="m_nutri" value="${esc(d.nutri)}" placeholder="kcal, lipides, glucides…">`)}
   ${f('Commentaires', `<textarea id="m_comments" rows="2">${esc(d.comments)}</textarea>`)}
   <p class="alias">Tous les champs sont facultatifs.</p><button class="p" data-a="savemanual">Enregistrer</button></div>`;
 }
@@ -571,7 +572,8 @@ function readManual() {
   d.ingText = v('m_ing');
   d.ing = d.ingText.split('\n').map(x => x.trim()).filter(Boolean).map(C.parseIngredient);
   d.steps = v('m_steps').split('\n').map(x => x.trim()).filter(Boolean);
-  d.nutri = v('m_nutri').trim(); d.comments = v('m_comments').trim();
+  const nu = v('m_nutri').trim(); if (nu !== d.nutri) d.nutriEst = false;  // modifié à la main : plus « estimées »
+  d.nutri = nu; d.comments = v('m_comments').trim();
 }
 
 /* ---------------- Fenêtres ---------------- */
@@ -711,21 +713,43 @@ async function doExport() {
   } catch (e) { console.warn(e); toast('Export impossible (' + e.message + ').'); }
 }
 
+/** Texte nutritionnel par portion estimé par l'IA ; erreur si réponse vide. */
+async function nutriAsk(r) {
+  const prompt = 'Estime les valeurs nutritionnelles PAR PORTION de cette recette pour ' + r.portions + ' portions. Réponds en français.\n' +
+    'Format : une ligne courte, ex. « 450 kcal · protéines 20 g · glucides 50 g · lipides 18 g · fibres 4 g ».\n' +
+    'Réponds uniquement en JSON : {"nutrition":""}\n\nRecette : ' + (r.title || 'sans titre') + '\nIngrédients :\n' +
+    r.ing.map(i => C.ingLine(i, r.portions, r.portions, 'metric')).join('\n');
+  const ai = await Store.sample.json(prompt);
+  const t = ai && typeof ai.nutrition === 'string' ? ai.nutrition.trim() : '';
+  if (!t) throw Object.assign(new Error('vide'), { code: 'invalid_json' });
+  return t;
+}
+
+/** E21 : recette créée sans nutrition -> estimation automatique, attente affichée sur la fiche (modèle léger si Gemini surchargé). */
+let NUTRI_BUSY = '';
+async function autoNutri(id) {
+  if (!Store.sample || !R[id] || R[id].nutri || !R[id].ing.length || !R[id].portions) return;
+  NUTRI_BUSY = id; draw();
+  const w = busy('autonutri', 'L\'IA estime les valeurs nutritionnelles…');
+  try {
+    const t = await nutriAsk(R[id]);
+    if (!R[id] || R[id].nutri) return;  // supprimée ou remplie entre-temps
+    const r = structuredClone(R[id]); r.nutri = t; r.nutriEst = true; await Store.saveRecipe(r);
+    toast('Valeurs nutritionnelles estimées.');
+  } catch (e) {
+    console.warn(e); toast('Nutrition non estimée (' + (e.msg || e.code || e.message) + '). Bouton 🧮 Estimer en édition.');
+  } finally { w.stop(); NUTRI_BUSY = ''; if (S.v === 'fiche' && S.r === id && !S.field) draw(); }  // ne pas effacer une saisie ailleurs
+}
+
 /** Estimation nutritionnelle par l'IA, après confirmation (CSC 5.6). */
 async function estimateNutri() {
   const r = structuredClone(R[S.r]);
   if (!r.ing.length) { closeM(); return toast('Ajoutez d\'abord les ingrédients.'); }
   if (!Store.sample) { closeM(); return toast('IA indisponible ici.'); }
   const b = document.querySelector('[data-a=estimateok]'); b.disabled = true; const w = busy('eststate', 'L\'IA calcule les valeurs…');
-  const prompt = 'Estime les valeurs nutritionnelles PAR PORTION de cette recette pour ' + r.portions + ' portions. Réponds en français.\n' +
-    'Format : une ligne courte, ex. « 450 kcal · protéines 20 g · glucides 50 g · lipides 18 g · fibres 4 g ».\n' +
-    'Réponds uniquement en JSON : {"nutrition":""}\n\nRecette : ' + (r.title || 'sans titre') + '\nIngrédients :\n' +
-    r.ing.map(i => C.ingLine(i, r.portions, r.portions, 'metric')).join('\n');
   try {
-    const ai = await Store.sample.json(prompt);
+    const t = await nutriAsk(r);
     w.stop();
-    const t = ai && typeof ai.nutrition === 'string' ? ai.nutrition.trim() : '';
-    if (!t) throw Object.assign(new Error('vide'), { code: 'invalid_json' });
     r.nutri = t; r.nutriEst = true; await Store.saveRecipe(r); closeM(); draw(); toast('Valeurs estimées.');
   } catch (e) { console.warn(e); if ($('eststate')) { $('eststate').textContent = e.msg || 'Estimation impossible (' + (e.code || e.message) + ').'; b.disabled = false; } } finally { w.stop(); }
 }
@@ -1069,7 +1093,7 @@ const A = {
     if (!r.title && !r.ing.length && !r.steps.length) return toast('Ajoutez au moins un titre, un ingrédient ou une étape.');
     if (!r.portions) return modal(`<h3>Nombre de portions</h3><p>La recette ne l'indique pas. Pour combien de personnes est-elle prévue ?</p>
       <input type="number" id="askpor" min="1" max="20" value="4" style="width:90px" data-enter="setpor">${btns('setpor', 'Continuer')}`);
-    checkIngredients(r, x => { Store.saveRecipe(x); closeM(); S.draft = null; go('fiche', x.id); toast('Recette enregistrée.'); });
+    checkIngredients(r, x => { Store.saveRecipe(x); closeM(); S.draft = null; go('fiche', x.id); toast('Recette enregistrée.'); autoNutri(x.id); });
   },
   setpor: () => { const n = +$('askpor').value; if (!(n > 0)) return; closeM(); $('m_portions').value = C.clampPortions(n); A.savemanual(); },
   savewithout: () => { const p = checkIngredients.pending; p.then(p.r); },

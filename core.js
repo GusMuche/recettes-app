@@ -595,6 +595,17 @@
     return { meta: { folders: head.folders || [], tags: head.tags || [], tagColors: head.tagColors || {} }, recipes, photos: head.photos || {} };
   }
 
+  /**
+   * Vrai si le texte est une sauvegarde ou une recette au format de l'app (en-tête avec « dossier » et « portions »).
+   * Sinon (Markdown d'une autre app), le texte part à l'IA comme un PDF.
+   */
+  function isAppMarkdown(text) {
+    text = String(text).replace(/\r\n/g, '\n');
+    if (text.startsWith(BACKUP_TAG)) return true;
+    const fm = text.match(/^---\n([\s\S]*?)\n---/);
+    return !!fm && /^dossier:/m.test(fm[1]) && /^portions:/m.test(fm[1]);
+  }
+
   const sameTitle = (a, b) => a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
 
   /** Recettes importées dont le titre existe déjà : [{ inc, old }]. */
@@ -678,7 +689,7 @@
   const api = { UNITS, parseIngredient, readNumber, displayQty, scale, ingLine, unscalable, unknownUnit, toCheck, fmtNum, fmtFrac,
     SECTIONS, emptyRecipe, toMarkdown, fromMarkdown, toText, clampPortions,
     folderPath, descendants, inFolder, allTags, uid, DEFAULT_TAGS, fromAi, renameTag, pdfName, cleanPdfText,
-    folderDeletePlan, hasTags, normUrl, stepHtml, stepTime, timeLabel, clock, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, duplicates, mergeBackup,
+    folderDeletePlan, hasTags, normUrl, stepHtml, stepTime, timeLabel, clock, TERMS, findTerms, nutriTitle, visibleCopy, hiddenNames, makeBackup, readBackup, isAppMarkdown, duplicates, mergeBackup,
     trashExpired, trashFile, readTrashFile, parseAiJson, geminiError, b64, unb64 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;

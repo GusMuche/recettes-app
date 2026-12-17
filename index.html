@@ -76,7 +76,7 @@ b.q{color:var(--hl)}:root{--hl:#9a3412}.dark{--hl:#ffb38a}
 .cook .tbar{position:static;padding:6px 0;border:0}
 .tm{display:inline-flex;align-items:center;gap:4px;background:var(--d);border-radius:20px;padding:2px 4px 2px 6px}.tm button{min-height:0;padding:2px 10px;border:0;background:none;font-variant-numeric:tabular-nums}
 .tm.over{background:#c0392b}.tm.over button{color:#fff;font-weight:700}.tm.over{animation:clig 1s steps(2) infinite}@keyframes clig{50%{opacity:.35}}
-.steps .tmr{display:block;margin-top:6px}.steps li.vu{outline:4px solid #c0392b}
+.steps .tmr{display:block;margin-top:6px}.steps li.vu{outline:4px solid #c0392b}.tm.vu{outline:3px solid var(--btn);outline-offset:2px;transform:scale(1.15);transform-origin:left;transition:transform .2s}
 </style></head><body>
 <header><h2 data-a="home">Recettes</h2><button class="p" data-a="ia">🔗 Importer<span class="lg"> une recette</span></button><button class="p" data-a="manual">✎ Saisir<span class="lg"> une recette</span></button><button data-a="settings" aria-label="Réglages">⚙<span class="lg"> Réglages</span></button></header>
 <div id="note" class="note" hidden></div><div id="timers" class="tbar"></div>
@@ -824,10 +824,11 @@ function beep() {
 }
 function startTimer(k) {
   const r = R[S.r], sec = C.stepTime(r.steps[k]);
-  if (TIMERS.some(t => t.r === r.id && t.k === k)) return toast('Minuteur déjà lancé pour cette étape.');
+  const old = TIMERS.find(t => t.r === r.id && t.k === k);
+  if (old) { old.hl = Date.now() + 2000; return tick(); }  // déjà lancé : mis en évidence dans le ruban (Gaël 2026-12-17)
   // Le son doit être autorisé par un geste : on l'ouvre ici, au toucher du bouton.
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
-  TIMERS.push({ id: Date.now(), r: r.id, k, title: r.title, end: Date.now() + sec * 1000 });
+  TIMERS.push({ id: Date.now(), r: r.id, k, title: r.title, end: Date.now() + sec * 1000, hl: Date.now() + 2000 });
   tick();
 }
 function tick() {
@@ -835,7 +836,7 @@ function tick() {
   const html = TIMERS.map(t => {
     const left = Math.round((t.end - now) / 1000), name = here && t.r === S.r ? '' : esc(t.title) + ' · ';
     if (left <= 0 && left % 2 === 0 && audio) beep();
-    return `<span class="tm${left <= 0 ? ' over' : ''}"><button data-a="timergo" data-v="${t.id}">⏱ ${name}Étape ${t.k + 1} · ${C.clock(left)}</button><button data-a="timerstop" data-v="${t.id}" aria-label="Arrêter le minuteur">✕</button></span>`;
+    return `<span class="tm${left <= 0 ? ' over' : ''}${t.hl > now ? ' vu' : ''}"><button data-a="timergo" data-v="${t.id}">⏱ ${name}Étape ${t.k + 1} · ${C.clock(left)}</button><button data-a="timerstop" data-v="${t.id}" aria-label="Arrêter le minuteur">✕</button></span>`;
   }).join('');
   document.querySelectorAll('.tbar').forEach(e => { if (e.innerHTML !== html) e.innerHTML = html; });
 }
